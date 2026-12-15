@@ -1,0 +1,14 @@
+# Mode B: nội dung học dạng rõ KHÔNG bao giờ được commit. Chỉ content.enc được commit.
+content/
+*.plain.json
+# Hệ thống và công cụ
+node_modules/
+.DS_Store
+.env
+.env.*
+*.pem
+*.key
+# Đường dẫn máy (chứa tên thư mục Drive): không commit
+tools/local.config.json
+# content.enc dựng bằng mật khẩu thử: không bao giờ commit
+content.dev.enc

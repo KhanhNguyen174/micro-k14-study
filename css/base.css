@@ -1,0 +1,102 @@
+/* Base: reset, typography, page layout. */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: 4.5rem; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 var(--step-0)/1.5 var(--font-ui);
+  font-feature-settings: 'cv11', 'ss01';
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: color-mix(in srgb, var(--blue) 26%, transparent); color: inherit; }
+* { scrollbar-width: thin; scrollbar-color: var(--rule-2) transparent; }
+svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+img { max-width: 100%; height: auto; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+[hidden] { display: none !important; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.skip { position: absolute; left: 1rem; top: 1rem; z-index: 100; background: var(--sheet); padding: .5rem .75rem; border-radius: var(--radius-s); transform: translateY(-300%); }
+.skip:focus { transform: none; box-shadow: var(--shadow); }
+
+/* App grid: nav | main. Drawer overlays from the right. */
+.app {
+  display: grid;
+  grid-template-columns: var(--nav-w) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+}
+.nav {
+  grid-column: 1; grid-row: 1 / span 2;
+  position: sticky; top: 0; height: 100dvh; overflow-y: auto;
+  background: var(--paper-2);
+  border-right: 1px solid var(--rule);
+  padding: 1.25rem 0 2rem;
+}
+.topbar {
+  grid-column: 2; grid-row: 1;
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: .75rem;
+  min-height: 3.5rem; padding: .5rem 1rem .5rem 1.5rem;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid var(--rule);
+}
+.main { grid-column: 2; grid-row: 2; min-width: 0; outline: none; }
+
+/* Reading column */
+.page { max-width: calc(var(--measure) + 3rem); margin: 0 auto; padding: 2.5rem 1.5rem 7rem; }
+.page.wide { max-width: 1180px; }
+.prose { font-family: var(--font-read); font-size: var(--read); line-height: 1.68; font-optical-sizing: auto; }
+.prose p, .prose ul, .prose ol, .prose table, .prose .m.d { margin: 0 0 1.05em; }
+.prose ul, .prose ol { padding-left: 1.4em; }
+.prose li { margin: .3em 0; }
+.prose li::marker { color: var(--ink-3); }
+.prose strong { font-weight: 640; }
+.prose h1, .prose h2, .prose h3, .prose h4 { font-family: var(--font-read); color: var(--ink); text-wrap: balance; line-height: 1.22; }
+.prose h1 { font-size: var(--step-4); font-weight: 560; letter-spacing: -0.02em; margin: 0 0 1.25rem; }
+.prose h2 { font-size: var(--step-3); font-weight: 560; letter-spacing: -0.015em; margin: 3.25rem 0 1rem; }
+.prose h3 { font-size: var(--step-2); font-weight: 580; margin: 2.5rem 0 .75rem; }
+.prose h4 { font-size: var(--step-1); font-weight: 600; margin: 2rem 0 .5rem; }
+.prose table { border-collapse: collapse; width: 100%; font-size: .9em; font-variant-numeric: tabular-nums; display: block; overflow-x: auto; }
+.prose th, .prose td { text-align: left; padding: .5em .75em; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.prose th { font-family: var(--font-ui); font-size: var(--step--1); font-weight: 600; color: var(--ink-2); border-bottom-color: var(--rule-2); }
+.prose td[style*='right'], .prose th[style*='right'] { text-align: right; }
+.prose code { font-family: var(--font-mono); font-size: .88em; background: var(--paper-2); padding: .1em .3em; border-radius: 4px; }
+.prose .cite { color: var(--ink-2); }
+
+/* Math: KaTeX inherits ink; display math scrolls instead of overflowing on phones. */
+.m.d { display: block; overflow-x: auto; overflow-y: hidden; padding: .15em 0; }
+.katex { font-size: 1.06em; }
+.katex-display { margin: 0; }
+.m:not(.katex-ok) { font-family: var(--font-mono); font-size: .85em; color: var(--ink-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Tablet: nav becomes an off-canvas sheet. */
+@media (max-width: 1023px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .topbar, .main { grid-column: 1; }
+  .topbar { padding-left: .5rem; }
+  .nav {
+    position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(var(--nav-w), 86vw);
+    transform: translateX(-102%); transition: transform .32s var(--ease-out);
+    box-shadow: var(--shadow);
+  }
+  .nav.open { transform: none; }
+}
+@media (min-width: 1024px) { .only-narrow { display: none !important; } }
+
+/* Phone: bottom tab bar, tighter column. */
+@media (max-width: 767px) {
+  :root { --read: 1.0625rem; --step-4: 2rem; --step-3: 1.625rem; --step-2: 1.3125rem; }
+  .page { padding: 1.5rem 1.125rem 7.5rem; }
+  .prose h2 { margin-top: 2.5rem; }
+}

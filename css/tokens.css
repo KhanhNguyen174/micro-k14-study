@@ -1,0 +1,63 @@
+/* Design tokens. Hues come from the pack's SVG figures so prose, labs and figures agree.
+   Light: warm paper for long reading. Dark: deep ink, same hues lifted for contrast. */
+:root {
+  color-scheme: light;
+  --paper: #fbf9f4;          /* page */
+  --paper-2: #f3f0e8;        /* nav, quiet surfaces */
+  --sheet: #ffffff;          /* figures, inputs, drawer */
+  --ink: #263643;            /* body text (from figures) */
+  --ink-2: #4c5d69;          /* secondary text, 6.6:1 on paper */
+  --ink-3: #5a6973;          /* tertiary, 5.2:1 on paper */
+  --rule: #dee5e8;           /* grid colour from figures */
+  --rule-2: #cdd6da;
+  --blue: #17679b;           /* action, link */
+  --blue-wash: #e5f1f7;      /* light tint from figures */
+  --orange: #ab4918;         /* correction, caution */
+  --orange-wash: #f8ece4;
+  --green: #147263;          /* solved, self-check */
+  --green-wash: #e3f1ed;
+  --focus: #17679b;
+  /* Plot strokes (validated with dataviz validate_palette: light on #fff, dark on --sheet) */
+  --s-blue: #17679b; --s-orange: #ab4918; --s-green: #147263; --s-ink: #263643; --s-ic: #4c5d69;
+  --shadow: 0 12px 32px -12px rgb(38 54 67 / 0.28), 0 2px 6px -2px rgb(38 54 67 / 0.12);
+
+  --font-read: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, serif;
+  --font-ui: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  --step--1: 0.8125rem;
+  --step-0: 0.9375rem;       /* UI */
+  --read: 1.125rem;          /* reading text */
+  --step-1: 1.25rem;
+  --step-2: 1.5rem;
+  --step-3: 2rem;
+  --step-4: 2.5rem;
+
+  --nav-w: 280px;
+  --drawer-w: 380px;
+  --measure: 68ch;
+  --radius: 10px;
+  --radius-s: 6px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #121a20;
+  --paper-2: #172129;
+  --sheet: #1c2731;
+  --ink: #e2e8eb;
+  --ink-2: #b3c0c8;
+  --ink-3: #8c9ba5;
+  --rule: #2a3843;
+  --rule-2: #36474f;
+  --blue: #7cb8e0;
+  --blue-wash: #18303f;
+  --orange: #eb9a6e;
+  --orange-wash: #33231b;
+  --green: #6cc7b3;
+  --green-wash: #15302b;
+  --focus: #7cb8e0;
+  --s-blue: #5aa9dc; --s-orange: #e8875a; --s-green: #3fbf9f; --s-ink: #e2e8eb; --s-ic: #b3c0c8;
+  --shadow: 0 16px 40px -12px rgb(0 0 0 / 0.6), 0 2px 6px -2px rgb(0 0 0 / 0.4);
+}
