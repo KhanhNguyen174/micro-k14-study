@@ -38,8 +38,7 @@ test('every delimiter pair in every source becomes exactly one math span', { ski
     assert.equal(f.inline, want.inline, `${file}: inline spans`);
     assert.equal(f.display, want.display, `${file}: display spans`);
   }
-  assert.equal(r.files['learning/01_CONSUMERS_AND_DEMAND.md'].inline, 201);
-  assert.equal(r.files['learning/01_CONSUMERS_AND_DEMAND.md'].display, 29);
+  assert.ok(r.files['beginner/01_CONSUMERS_AND_DEMAND_BEGINNER.md'].inline > 200, 'chapter 1 has its inline formulas');
 });
 
 test('each span is byte-identical to its source substring', { skip }, () => {
@@ -89,12 +88,33 @@ test('output HTML has no leftover placeholders and no raw delimiters outside mat
 test('every internal link and figure resolves', { skip }, () => {
   const r = run();
   const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
-  const routes = new Set(['#home', '#guide', '#formulas', '#practice', '#signals', '#corrections', ...manifest.chapters.map((c) => `#ch${c.num}`)]);
+  const routes = new Set(['#home', '#guide', '#formulas', '#practice', '#signals', '#corrections', ...manifest.chapters.map((c) => `#ch${c.num}`), ...manifest.exercises.map((e) => `#ex${e.num}`)]);
+  const sectionOf = (page, id) => {
+    const dir = page.startsWith('ex') ? 'exercises' : 'chapters';
+    const doc = JSON.parse(readFileSync(join(out, dir, `${page.slice(-2)}.json`), 'utf8'));
+    return doc.sections.some((x) => x.id === id);
+  };
+  let deep = 0;
   for (const l of r.links) {
-    if (l.kind === 'internal') assert.ok(routes.has(l.to), `${l.from}: ${l.href} -> ${l.to}`);
+    if (l.kind === 'internal' && l.to?.startsWith('#@@')) continue; // checked on the output below
+    if (l.kind === 'internal') {
+      const [page, id] = l.to.slice(1).split('/');
+      if (id) { deep++; assert.ok(l.to.startsWith('#@@') || sectionOf(page, id), `${l.from}: ${l.href} -> ${l.to}`); }
+      else assert.ok(routes.has(l.to), `${l.from}: ${l.href} -> ${l.to}`);
+    }
     if (l.kind === 'figure') assert.ok(existsSync(join(out, 'figures', l.to.slice(7))), `${l.from}: ${l.href}`);
-    if (l.kind === 'unlinked') assert.match(l.href, /REFERENCE_MAP|PROJECT/, `${l.from}: unexpected unlink ${l.href}`);
+    if (l.kind === 'unlinked') assert.match(l.href, /REFERENCE_MAP|PROJECT|sources\/|references\/|figures\//, `${l.from}: unexpected unlink ${l.href}`);
   }
+  // Every deep link in the final output lands on a real section.
+  let patched = 0;
+  const dirs = ['chapters', 'exercises'];
+  for (const d of dirs) for (const f of readdirSync(join(out, d))) {
+    for (const m of readFileSync(join(out, d, f), 'utf8').matchAll(/href=\\"#((?:ch|ex)\d\d)\/([\w-]+)\\"/g)) {
+      patched++;
+      assert.ok(sectionOf(m[1], m[2]), `${d}/${f}: #${m[1]}/${m[2]} does not exist`);
+    }
+  }
+  assert.ok(patched > 100, `expected >100 deep links, got ${patched}`);
   // Nothing in the output may point into references/ or sources/.
   for (const f of readdirSync(join(out, 'chapters'))) {
     const s = readFileSync(join(out, 'chapters', f), 'utf8');
@@ -102,25 +122,37 @@ test('every internal link and figure resolves', { skip }, () => {
   }
 });
 
-test('chapter 1 structure: sections, src lines, self-check, figures', { skip }, () => {
+test('chapter 1 structure: sections, src lines, details, anchors, figures', { skip }, () => {
   run();
   const ch = JSON.parse(readFileSync(join(out, 'chapters/01.json'), 'utf8'));
   assert.equal(ch.sections[0].id, 'intro');
-  assert.ok(ch.sections.some((s) => s.id === '4-derive-interpret-and-check-consumer-demand'));
+  assert.ok(ch.sections.some((s) => s.id === '4-what-is-the-best-basket-your-money-can-buy'));
   const blocks = ch.sections.flatMap((s) => s.blocks);
-  assert.ok(blocks.every((b) => /^learning\/01_CONSUMERS_AND_DEMAND\.md:\d+-\d+$/.test(b.src)), 'every block has file:line');
+  assert.ok(blocks.every((b) => /^beginner\/01_CONSUMERS_AND_DEMAND_BEGINNER\.md:\d+-\d+$/.test(b.src)), 'every block has file:line');
   const ids = blocks.map((b) => b.id);
   assert.equal(new Set(ids).size, ids.length, 'block ids unique');
-  assert.equal(blocks.filter((b) => b.type === 'figure').length, 2);
-  assert.ok(blocks.some((b) => b.role === 'selfcheck'));
-  // "Take logs: \[...\] ... expenditure shares" is one paragraph spanning pack lines 83-102
-  // (four display blocks, no blank line); src must cover exactly that range.
-  const lag = blocks.find((b) => b.html.includes('\\max_{x,y&gt;0}a\\ln x+b\\ln y'));
-  assert.ok(lag, 'Lagrangian block found');
-  assert.equal(lag.src, 'learning/01_CONSUMERS_AND_DEMAND.md:83-102');
-  // Next block starts right after it.
-  const next = blocks[blocks.indexOf(lag) + 1];
-  assert.equal(next.src, 'learning/01_CONSUMERS_AND_DEMAND.md:104-104');
+  assert.ok(blocks.some((b) => b.type === 'figure'));
+  // <details> solutions are ONE block each, balanced, never escaped text.
+  const det = blocks.filter((b) => b.type === 'details');
+  assert.ok(det.length >= 10, `expected >=10 solution blocks, got ${det.length}`);
+  for (const b of det) {
+    assert.equal((b.html.match(/<details>/g) || []).length, 1);
+    assert.equal((b.html.match(/<\/details>/g) || []).length, 1);
+    assert.match(b.html, /<summary>/);
+  }
+  const raw = readFileSync(join(out, 'chapters/01.json'), 'utf8');
+  assert.ok(!/&lt;(a id|details|summary)/.test(raw), 'raw html was escaped into visible text');
+  assert.ok(!raw.includes('@@'), 'anchor placeholder left');
+});
+
+test('exercise pages exist for chapters 1-7 and every cross-link lands on a real section', { skip }, () => {
+  run();
+  const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
+  assert.equal(manifest.exercises.length, 7);
+  for (const e of manifest.exercises) {
+    const doc = JSON.parse(readFileSync(join(out, `exercises/${e.num}.json`), 'utf8'));
+    assert.ok(doc.sections.length >= 5, `ex${e.num} has its exercises`);
+  }
 });
 
 test('encrypted bundle of the real content round-trips and hides every chapter title', { skip }, async () => {

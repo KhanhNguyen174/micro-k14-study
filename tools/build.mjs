@@ -29,13 +29,21 @@ function makeResolver(file, { figures, noVideoLinks }) {
       if (noVideoLinks && /youtube\.com|youtu\.be/.test(href)) return { unlink: true };
       return { href, external: true };
     }
-    const [path] = href.split('#');
+    const [path, anchor] = href.split('#');
+    const own = file.match(/^beginner\/(\d\d)_/) ? `ch${file.match(/^beginner\/(\d\d)_/)[1]}` : file.match(/^beginner\/CH(\d)_/) ? `ex0${file.match(/^beginner\/CH(\d)_/)[1]}` : null;
+    // Same-file anchors and anchors into chapters become placeholders, patched once every chapter is parsed.
+    if (!path) {
+      if (!own) throw new Error(`${file}: anchor "${href}" outside a chapter`);
+      return { href: `#@@${own}:${anchor}` };
+    }
     const target = posix.normalize(posix.join(dir, decodeURI(path)));
-    const m = target.match(/^learning\/(\d\d)_[A-Z_]+\.md$/);
-    if (m) return { href: `#ch${m[1]}` };
+    const m = target.match(/^beginner\/(\d\d)_[A-Z_]+_BEGINNER\.md$/);
+    if (m) return { href: anchor ? `#@@ch${m[1]}:${anchor}` : `#ch${m[1]}` };
+    const ex = target.match(/^beginner\/CH(\d)_INSTRUCTOR_EXERCISES_BEGINNER\.md$/);
+    if (ex) return { href: anchor ? `#@@ex0${ex[1]}:${anchor}` : `#ex0${ex[1]}` };
     if (ROOT_FILES[target]) return { href: ROOT_FILES[target] };
-    if (UNLINK.has(target)) return { unlink: true };
-    const f = target.match(/^learning\/figures\/([\w.-]+\.svg)$/);
+    if (UNLINK.has(target) || /^(sources|references|worklog|backups)\//.test(target)) return { unlink: true };
+    const f = target.match(/^(?:beginner|learning)\/figures\/([\w.-]+\.svg)$/);
     if (f) {
       if (!figures.includes(f[1])) throw new Error(`${file}: missing figure ${f[1]}`);
       return { figure: f[1] };
@@ -65,13 +73,13 @@ function chaptersOf(title) {
 }
 
 export function build({ pack, editorial, out, noVideoLinks = false, quiet = false }) {
-  if (!pack || !existsSync(join(pack, 'learning'))) throw new Error(`pack not found: ${pack}`);
+  if (!pack || !existsSync(join(pack, 'beginner'))) throw new Error(`pack not found: ${pack}`);
   const log = quiet ? () => {} : console.log;
   rmSync(out, { recursive: true, force: true });
   mkdirSync(join(out, 'chapters'), { recursive: true });
   mkdirSync(join(out, 'figures'), { recursive: true });
 
-  const figures = readdirSync(join(pack, 'learning/figures')).filter((f) => f.endsWith('.svg')).sort();
+  const figures = readdirSync(join(pack, 'beginner/figures')).filter((f) => f.endsWith('.svg')).sort();
   const report = { files: {}, lint: [], fixes: [], links: [], figures };
   const sources = {};
 
@@ -92,22 +100,66 @@ export function build({ pack, editorial, out, noVideoLinks = false, quiet = fals
     return doc;
   };
   const strip = ({ spans, lint, links, tables, ...rest }) => rest;
-  const write = (rel, obj) => writeFileSync(join(out, rel), JSON.stringify(obj));
+  const anchorMap = {}; // chapter num -> { anchor id -> section id }
+  const patch = (json) => json.replace(/#@@([a-z]+\d\d):([\w-]+)/g, (_, n, a) => {
+    const sec = anchorMap[n]?.[a];
+    if (!sec) throw new Error(`unresolved anchor #${a} in ${n}`);
+    return `#${n}/${sec}`;
+  });
+  const queue = []; // writes wait until every anchor of every document is known
+  const write = (rel, obj) => queue.push([rel, obj]);
+  const flush = () => { for (const [rel, obj] of queue.splice(0)) writeFileSync(join(out, rel), patch(JSON.stringify(obj))); };
 
   // Chapters
-  const chapterFiles = readdirSync(join(pack, 'learning')).filter((f) => /^\d\d_.*\.md$/.test(f)).sort();
+  const chapterFiles = readdirSync(join(pack, 'beginner')).filter((f) => /^\d\d_[A-Z_]+_BEGINNER\.md$/.test(f)).sort();
   const chapters = [];
-  for (const f of chapterFiles) {
+  const chapterDocs = chapterFiles.map((f) => {
+    const doc = load(`beginner/${f}`);
+    anchorMap[`ch${f.slice(0, 2)}`] = doc.anchors;
+    return [f, doc];
+  });
+  // Flashcards from each chapter's self-practice: question paragraph followed by its folded solution.
+  // Ids are chapter + order, so they hold until the pack reorders those problems.
+  const practiceCards = [];
+  for (const [f, doc] of chapterDocs) {
     const num = f.slice(0, 2);
-    const doc = load(`learning/${f}`);
+    for (const s of doc.sections.filter((x) => /^self-practice/i.test(x.title))) {
+      let k = 0;
+      s.blocks.forEach((q, i) => {
+        const a = s.blocks[i + 1];
+        if (q.type !== 'paragraph' || a?.type !== 'details') return;
+        const h = s.blocks[i - 1]?.type === 'heading' ? s.blocks[i - 1] : null; // chapter 0 titles its problems with a heading
+        k++;
+        practiceCards.push({
+          id: `sp:${num}:${k}`, kind: 'practice', chapters: [Number(num)], section: s.title,
+          front: (h ? `<p><strong>${h.html.replace(/^<h\d[^>]*>|<\/h\d>$/g, '')}</strong></p>` : '') + q.html, back: a.html.replace(/^<details>\s*<summary>[\s\S]*?<\/summary>/, '').replace(/<\/details>\s*$/, '').trim(),
+          summary: (a.html.match(/<summary>([\s\S]*?)<\/summary>/) || [])[1] || '', src: q.src,
+        });
+      });
+    }
+  }
+  for (const [f, doc] of chapterDocs) {
+    const num = f.slice(0, 2);
     chapterExtras(doc);
-    const shortTitle = doc.title.replace(/^\d+\s*(?:—|\.)\s*/, '').replace(/:.*$/, '');
-    write(`chapters/${num}.json`, { num, file: `learning/${f}`, shortTitle, ...strip(doc) });
+    const shortTitle = doc.title.replace(/^\d+\s*(?:—|\.)\s*/, '').replace(/:.*$/, '').replace(/\s*\|.*$/, '');
+    write(`chapters/${num}.json`, { num, file: `beginner/${f}`, shortTitle, ...strip(doc) });
     chapters.push({ num, shortTitle, title: doc.title, sections: doc.sections.map((s) => ({ id: s.id, title: s.title })) });
   }
 
+  // Instructor exercises with worked explanations, one page per chapter (#ex01..#ex07).
+  mkdirSync(join(out, 'exercises'), { recursive: true });
+  const exercises = [];
+  for (const n of [1, 2, 3, 4, 5, 6, 7]) {
+    const rel = `beginner/CH${n}_INSTRUCTOR_EXERCISES_BEGINNER.md`;
+    if (!existsSync(join(pack, rel))) continue;
+    const doc = load(rel);
+    anchorMap[`ex0${n}`] = doc.anchors;
+    write(`exercises/0${n}.json`, { num: `0${n}`, file: rel, ...strip(doc) });
+    exercises.push({ num: `0${n}`, title: doc.title });
+  }
+
   // Figures (unchanged)
-  for (const f of figures) copyFileSync(join(pack, 'learning/figures', f), join(out, 'figures', f));
+  for (const f of figures) copyFileSync(join(pack, 'beginner/figures', f), join(out, 'figures', f));
 
   // Study guide, formulas, signals, corrections, problems
   write('guide.json', strip(load('STUDY_GUIDE.md')));
@@ -127,6 +179,7 @@ export function build({ pack, editorial, out, noVideoLinks = false, quiet = fals
     }
   }
   write('formulas.json', { ...strip(fdoc), cards });
+  write('cards.json', { cards: [...cards.map((c) => ({ ...c, kind: 'formula' })), ...practiceCards] });
 
   const sdoc = load('WEB_VIDEO_MAPPING.md');
   const signalsByChapter = {};
@@ -175,21 +228,23 @@ export function build({ pack, editorial, out, noVideoLinks = false, quiet = fals
   }
   write('problems.json', { title: pdoc.title, intro: pdoc.sections.find((s) => s.id === 'intro') || null, problems, extra: extra.filter((s) => s.id !== 'intro') });
 
+  flush();
+
   // Manifest
   const outputs = {};
-  for (const d of ['', 'chapters', 'figures']) {
+  for (const d of ['', 'chapters', 'exercises', 'figures']) {
     for (const f of readdirSync(join(out, d))) {
       if (!f.includes('.')) continue;
       outputs[posix.join(d, f)] = sha(readFileSync(join(out, d, f)));
     }
   }
   const cacheVersion = sha(JSON.stringify(outputs)).slice(0, 12);
-  write('manifest.json', {
+  writeFileSync(join(out, 'manifest.json'), JSON.stringify({
     app: 'mk14', builtAt: new Date().toISOString(), cacheVersion, videoLinks: !noVideoLinks,
-    chapters, sources, figures, files: Object.keys(outputs).concat('manifest.json').sort(),
-  });
+    chapters, exercises, sources, figures, files: Object.keys(outputs).concat('manifest.json').sort(),
+  }));
 
-  log(`build: ${chapters.length} chapters, ${figures.length} figures, ${problems.length} problems, ${cards.length} formula cards`);
+  log(`build: ${chapters.length} chapters, ${figures.length} figures, ${problems.length} problems, ${cards.length} formula cards, ${practiceCards.length} practice cards`);
   log(`build: ${Object.values(report.files).reduce((a, f) => a + f.inline + f.display, 0)} math spans; ${report.fixes.length} pack fixes; ${report.lint.length} lint findings; ${report.links.filter((l) => l.kind === 'unlinked').length} links rendered as citations`);
   for (const l of report.lint) log(`  LINT ${l.file}:${l.line} ${l.msg}: ${l.text}`);
   return report;

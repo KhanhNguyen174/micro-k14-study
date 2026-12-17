@@ -1,17 +1,17 @@
 // Where labs sit inside chapters: after the section with this id. Tested against the build.
 export const LAB_SLOTS = {
-  '00': [{ after: '8-kkt-inequalities-and-boundaries', lab: 'kkt', title: 'KKT: ràng buộc nào chặt, multiplier là giá bóng' }],
-  '01': [{ after: '4-derive-interpret-and-check-consumer-demand', lab: 'consumer', title: 'Consumer Lab: ngân sách, đường bàng quan, điểm tối ưu' }],
-  '02': [{ after: 'short-run-commitments-and-the-long-run-envelope', lab: 'production', title: 'Production: isoquant, isocost, chi phí ngắn và dài hạn' }],
+  '00': [{ after: '8-what-if-the-shop-allows-only-ten-loaves', lab: 'kkt', title: 'KKT: ràng buộc nào chặt, multiplier là giá bóng' }],
+  '01': [{ after: '5-what-if-the-best-purchase-is-at-an-edge', lab: 'consumer', title: 'Consumer Lab: ngân sách, đường bàng quan, điểm tối ưu' }],
+  '02': [{ after: '8-what-does-the-workshop-save-if-it-can-resize-its-machines', lab: 'production', title: 'Production: isoquant, isocost, chi phí ngắn và dài hạn' }],
   '03': [
-    { after: 'derive-supply-from-a-choice-between-operating-and-closing', lab: 'shutdown', title: 'Shutdown: chi phí chìm, chi phí tránh được và đường cung' },
-    { after: 'construct-the-edgeworth-box-and-identify-efficient-trades', lab: 'edgeworth', title: 'Edgeworth box: cân bằng trao đổi và contract curve' },
+    { after: '2-why-open-a-bakery-that-will-lose-money-today', lab: 'shutdown', title: 'Shutdown: chi phí chìm, chi phí tránh được và đường cung' },
+    { after: '7-when-have-the-neighbors-exhausted-their-gains-from-trade', lab: 'edgeworth', title: 'Edgeworth box: cân bằng trao đổi và contract curve' },
   ],
-  '04': [{ after: 'monopsony-and-the-coal-mine-calculation', lab: 'monopoly', title: 'Thế lực thị trường: độc quyền, hai nhà máy, hai nhóm khách, monopsony' }],
-  '06': [{ after: 'tradable-permits-and-the-cost-of-a-cap', lab: 'externality', title: 'Ngoại ứng: thuế Pigou, quota, permit' }],
-  '07': [{ after: 'from-a-state-diagram-to-a-demand-curve-for-insurance', lab: 'risk', title: 'Rủi ro: CE, phần bù rủi ro, cầu bảo hiểm' }],
+  '04': [{ after: '7-how-many-people-will-the-town-s-mine-hire', lab: 'monopoly', title: 'Thế lực thị trường: độc quyền, hai nhà máy, hai nhóm khách, monopsony' }],
+  '06': [{ after: '4-should-the-town-set-a-pollution-limit-or-put-a-price-on-ea', lab: 'externality', title: 'Ngoại ứng: thuế Pigou, quota, permit' }],
+  '07': [{ after: '6-how-much-accident-insurance-is-worth-buying', lab: 'risk', title: 'Rủi ro: CE, phần bù rủi ro, cầu bảo hiểm' }],
   '05': [
-    { after: 'derive-a-mixed-equilibrium', lab: 'games', title: 'Game solver: best response, Nash thuần và hỗn hợp' },
-    { after: 'stackelberg-commitment-with-the-same-technology', lab: 'cournot', title: 'Cournot / Stackelberg: đường phản ứng và cân bằng' },
+    { after: '3-when-does-being-unpredictable-pay', lab: 'games', title: 'Game solver: best response, Nash thuần và hỗn hợp' },
+    { after: '7-is-it-worth-committing-to-a-large-order-before-the-rival-d', lab: 'cournot', title: 'Cournot / Stackelberg: đường phản ứng và cân bằng' },
   ],
 };

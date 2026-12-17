@@ -93,6 +93,7 @@ export function chapterView(ch, { manifest, signals, corrections }) {
     ${signalsBox(signals.byChapter[n])}
     <div lang="en">${sectionsHtml({ sections: rest }, page, { slots })}</div>
     ${correctionsBox(corrections.byChapter[n])}
+    ${manifest.exercises?.some((e) => e.num === ch.num) ? `<p class="ex-link"><a class="btn" href="#ex${ch.num}">Bài tập của giảng viên · Chương ${n}</a></p>` : ''}
     <footer class="ch-foot">
       <button class="btn read-done" data-read="${page}" aria-pressed="${read}"><svg aria-hidden="true"><use href="#i-check"/></svg>${read ? 'Đã đọc xong' : 'Đánh dấu đã đọc'}</button>
       <span style="display:flex;gap:1.5rem">

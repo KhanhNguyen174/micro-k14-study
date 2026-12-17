@@ -3,7 +3,7 @@
 import MarkdownIt from 'markdown-it';
 import { extractMath, restoreMath, restorePlain, lintLostMath } from './math.mjs';
 
-const md = new MarkdownIt({ html: false, linkify: false, typographer: false });
+const md = new MarkdownIt({ html: true, linkify: false, typographer: false });
 
 export function slugify(s) {
   return s
@@ -38,6 +38,14 @@ export function applyFixes(text, fixes, file) {
  * @param {(href:string)=>{href?:string, external?:boolean, unlink?:boolean, figure?:string}} o.resolve
  */
 export function renderDoc(source, { file, resolve }) {
+  // `<a id="x"></a>` alone on a line marks the section that follows. Blank it (line numbers stay).
+  const anchorLines = [];
+  source = source.split('\n').map((ln, i) => {
+    const m = ln.match(/^<a id="([\w-]+)"><\/a>\s*$/);
+    if (!m) return ln;
+    anchorLines.push({ id: m[1], line: i + 1 });
+    return ' '.repeat(ln.length); // same length: math span offsets stay valid
+  }).join('\n');
   const { text, spans, lineMap, errors } = extractMath(source);
   if (errors.length) {
     throw new Error(`${file}: math delimiter errors: ${errors.map((e) => `line ${e.line} ${e.msg}`).join('; ')}`);
@@ -53,7 +61,8 @@ export function renderDoc(source, { file, resolve }) {
     const stack = [];
     for (const c of t.children) {
       if (c.type === 'link_open') {
-        const r = resolve(c.attrGet('href'));
+        let r = resolve(c.attrGet('href'));
+        if (r.figure) r = { unlink: true }; // text link to a figure: the figure itself is already on the page
         stack.push(c);
         c.meta = { ...r };
         links.push({ from: file, href: c.attrGet('href'), to: r.href ?? null, kind: r.unlink ? 'unlinked' : r.external ? 'external' : 'internal' });
@@ -75,6 +84,8 @@ export function renderDoc(source, { file, resolve }) {
   const renderer = md.renderer;
   const rules = {
     ...renderer.rules,
+    html_block: (tk, i) => (/^<\/?(details|summary)\b/.test(tk[i].content) ? tk[i].content : md.utils.escapeHtml(tk[i].content)),
+    html_inline: (tk, i) => md.utils.escapeHtml(tk[i].content),
     link_open: (tk, i, opts, e, self) => (tk[i].meta?.unlink ? '<span class="cite">' : self.renderToken(tk, i, opts)),
     link_close: (tk, i, opts, e, self) => (tk[i].meta?.unlink ? '</span>' : self.renderToken(tk, i, opts)),
     image: (tk, i) => {
@@ -115,17 +126,40 @@ export function renderDoc(source, { file, resolve }) {
   let cur = null;
   const newSection = (id, t, h) => { cur = { id: uniq(id), title: t, titleHtml: h, blocks: [] }; sections.push(cur); };
 
-  for (const g of groups) {
+  // <details> ... </details> becomes ONE block (the app wraps every block in its own div).
+  const merged = [];
+  for (let k = 0; k < groups.length; k++) {
+    const g = groups[k];
+    if (g[0].type === 'html_block' && /^<details\b/.test(g[0].content)) {
+      const parts = [g];
+      let closed = /<\/details>\s*$/.test(g[0].content);
+      while (!closed) {
+        if (++k >= groups.length) throw new Error(`${file}: <details> without </details>`);
+        parts.push(groups[k]);
+        closed = groups[k][0].type === 'html_block' && /^<\/details>/.test(groups[k][0].content);
+      }
+      merged.push(Object.assign(parts.flat(), { details: parts }));
+    } else merged.push(g);
+  }
+  const secStart = []; // [{ section, line }]
+  for (const g of merged) {
     const t = g[0];
     const map = g.find((x) => x.map)?.map;
     const src = map ? `${file}:${lineMap[map[0]] + 1}-${lineMap[Math.max(map[1] - 1, map[0])] + 1}` : file;
+    if (g.details) {
+      if (!cur) newSection('intro', '', '');
+      const m1 = g.find((x) => x.map)?.map; const m2 = g.details.at(-1).find((x) => x.map)?.map;
+      const dsrc = `${file}:${lineMap[m1[0]] + 1}-${lineMap[Math.max(m2[1] - 1, m2[0])] + 1}`;
+      cur.blocks.push({ id: `${cur.id}:${cur.blocks.length + 1}`, type: 'details', html: g.details.map((x) => render(x)).join('').trim(), src: dsrc });
+      continue;
+    }
     if (t.type === 'heading_open') {
       const level = +t.tag.slice(1);
       const inl = g[1];
       const plain = inlineText(inl);
       const html = render([inl]).trim();
       if (level === 1 && !title) { title = plain; titleHtml = html; continue; }
-      if (level === 2) { newSection(slugify(plain), plain, html); continue; }
+      if (level === 2) { newSection(slugify(plain), plain, html); secStart.push({ id: cur.id, line: lineMap[map[0]] + 1 }); continue; }
       if (!cur) newSection('intro', '', '');
       const id = uniq(`${cur.id}--${slugify(plain)}`);
       cur.blocks.push({ id, type: 'heading', level, text: plain, html: render(g).trim(), src });
@@ -158,5 +192,13 @@ export function renderDoc(source, { file, resolve }) {
     tables.push({ line: lineMap[g[0].map[0]] + 1, rows });
   }
 
-  return { title, titleHtml, sections, spans, lint, links, tables };
+  // anchor id -> id of the first section that starts after it
+  const anchors = {};
+  for (const a of anchorLines) {
+    const sec = secStart.find((x) => x.line > a.line);
+    if (!sec) throw new Error(`${file}:${a.line}: anchor "${a.id}" is not followed by a section`);
+    if (anchors[a.id]) throw new Error(`${file}: duplicate anchor "${a.id}"`);
+    anchors[a.id] = sec.id;
+  }
+  return { title, titleHtml, sections, spans, lint, links, tables, anchors };
 }

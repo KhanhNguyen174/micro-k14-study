@@ -58,6 +58,7 @@ export const progress = {
 
 // ---- practice attempts: {[problemId]: {text, updatedAt, opened: {[rung]: isoDate}}}
 export const attempts = {
+  all: () => read('attempts', {}),
   get: (id) => read('attempts', {})[id] || { text: '', opened: {} },
   save(id, patch) {
     const all = read('attempts', {});
@@ -82,3 +83,37 @@ export const examState = {
   set: (v) => write('exam', v),
   clear: () => { try { localStorage.removeItem(`${V}.${profile()}.exam`); } catch {} },
 };
+
+// ---- flashcards (Leitner): {[cardId]: {box, due: 'YYYY-MM-DD', reviewedAt}}
+export const cards = {
+  all: () => read('cards', {}),
+  set(id, state) { const all = cards.all(); all[id] = state; const ok = write('cards', all); emit('cards'); return ok; },
+};
+
+// ---- settings: {examDate: 'YYYY-MM-DD', updatedAt}
+export const settings = {
+  get: () => read('settings', {}),
+  set(patch) { const ok = write('settings', { ...settings.get(), ...patch, updatedAt: new Date().toISOString() }); emit('settings'); return ok; },
+};
+
+// ---- backup: every personal kind of the current profile, and its replacement
+const BACKUP_KINDS = ['notes', 'progress', 'attempts', 'log', 'cards', 'settings'];
+export const snapshot = () => Object.fromEntries(BACKUP_KINDS.map((k) => [k, read(k, undefined)]).filter(([, v]) => v !== undefined));
+export function restore(data) {
+  let ok = true;
+  for (const k of BACKUP_KINDS) if (data[k] !== undefined) ok = write(k, data[k]) && ok;
+  emit('all');
+  return ok;
+}
+
+// ---- profiles share one browser: switching only changes the key prefix
+export const profiles = () => {
+  const found = new Set([profile()]);
+  try { for (let i = 0; i < localStorage.length; i++) { const m = localStorage.key(i).match(/^mk14\.v1\.([^.]+)\./); if (m) found.add(m[1]); } } catch {}
+  return [...found].sort();
+};
+export function setProfile(name) {
+  const clean = name.trim().replace(/[^\p{L}\p{N}_-]/gu, '').slice(0, 24);
+  if (!clean) return false;
+  try { localStorage.setItem(PROFILE_KEY, clean); return true; } catch { return false; }
+}

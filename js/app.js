@@ -7,6 +7,7 @@ import { chapterView, docView, hydrate, markNotes, esc, BANNER } from './views/r
 import { drawerHtml, notesPageHtml, quoteOf } from './views/notes.js';
 import { renderPracticeList, renderProblem, renderExam, stopTimers } from './views/practice.js';
 import { LABS, labById } from './labs/registry.js';
+import { renderCards, renderProgress } from './views/study.js';
 
 const $ = (s) => document.querySelector(s);
 const main = $('#main'), nav = $('#nav'), drawer = $('#drawer');
@@ -52,6 +53,8 @@ function renderNav() {
       <li><a class="item plain" href="#practice" data-page="practice"><svg aria-hidden="true"><use href="#i-pencil"/></svg><span>Luyện bài</span></a></li>
       <li><a class="item plain" href="#formulas" data-page="formulas"><svg aria-hidden="true"><use href="#i-sigma"/></svg><span>Bảng công thức</span></a></li>
       <li><a class="item plain" href="#guide" data-page="guide"><svg aria-hidden="true"><use href="#i-book"/></svg><span>Ôn nhanh (Study guide)</span></a></li>
+      <li><a class="item plain" href="#cards" data-page="cards"><svg aria-hidden="true"><use href="#i-check"/></svg><span>Thẻ ghi nhớ</span></a></li>
+      <li><a class="item plain" href="#progress" data-page="progress"><svg aria-hidden="true"><use href="#i-sigma"/></svg><span>Tiến độ và dữ liệu</span></a></li>
       <li><a class="item plain" href="#notes" data-page="notes"><svg aria-hidden="true"><use href="#i-note"/></svg><span>Ghi chú</span></a></li>
     </ul></div>
     <div class="nav-group"><p class="nav-label">Nguồn</p><ul>
@@ -63,7 +66,7 @@ function renderNav() {
 }
 
 function updateNavCurrent() {
-  const page = current.page.startsWith('practice') || current.page === 'exam' ? 'practice' : current.page.startsWith('labs') ? 'labs' : current.page;
+  const page = current.page.startsWith('practice') || current.page === 'exam' ? 'practice' : current.page.startsWith('labs') ? 'labs' : current.page.replace(/^ex/, 'ch');
   nav.querySelectorAll('a.item').forEach((a) => (a.dataset.page === page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   nav.querySelectorAll('.sections').forEach((d) => (d.hidden = d.dataset.for !== page));
   const tab = page.startsWith('ch') || ['guide', 'formulas', 'signals', 'corrections', 'home'].includes(page) ? 'read' : page;
@@ -111,6 +114,12 @@ async function render(page, target) {
     hydrate(main);
     mountLabs(main);
     observeSections(page);
+  } else if ((m = page.match(/^ex(\d\d)$/))) {
+    const doc = await getJSON(`exercises/${m[1]}.json`);
+    const n = Number(m[1]);
+    current = { page, title: `Bài tập Chương ${n}`, plain: `Bài tập Chương ${n}` };
+    main.innerHTML = docView(doc, { page, title: `Chương ${n} · bài tập của giảng viên`, lede: `Đề của giảng viên kèm lời giải từng bước (bản giải thích cho người mới). Tự làm trước rồi đối chiếu. Quay lại <a href="#ch${m[1]}">Chương ${n}</a>.` });
+    hydrate(main);
   } else if (['guide', 'formulas', 'signals', 'corrections'].includes(page)) {
     const file = { guide: 'guide.json', formulas: 'formulas.json', signals: 'exam-signals.json', corrections: 'corrections.json' }[page];
     const doc = await getJSON(file);
@@ -150,8 +159,18 @@ async function render(page, target) {
       <header class="ch-head prose"><h1>${lab.title}</h1><p class="lede">${lab.d}. Đọc kèm <a href="#ch${String(lab.ch).padStart(2, '0')}">Chương ${lab.ch}</a>.</p></header>
       <section class="lab-embed" style="margin:0" data-lab="${lab.id}"><div class="lab-mount"></div></section></article>`;
     mountLabs(main);
+  } else if (page === 'cards') {
+    const data = await getJSON('cards.json');
+    current = { page, title: 'Thẻ ghi nhớ', plain: 'Thẻ ghi nhớ' };
+    renderCards(main, data, M);
+  } else if (page === 'progress') {
+    const [cardData, probs] = await Promise.all([getJSON('cards.json'), getJSON('problems.json')]);
+    const titles = Object.fromEntries(M.chapters.map((c) => [`ch${c.num}`, `Chương ${Number(c.num)} · ${c.shortTitle}`]));
+    current = { page, title: 'Tiến độ và dữ liệu', plain: 'Tiến độ' };
+    renderProgress(main, { manifest: M, cards: cardData.cards, problems: probs.problems, titles, toast });
   } else if (page === 'notes') {
     const titles = Object.fromEntries(M.chapters.map((c) => [`ch${c.num}`, `Chương ${Number(c.num)} · ${c.shortTitle}`]));
+    for (const e of M.exercises || []) titles[`ex${e.num}`] = `Bài tập Chương ${Number(e.num)}`;
     Object.assign(titles, { guide: 'Ôn nhanh', formulas: 'Bảng công thức', signals: 'Website và video', corrections: 'Đính chính' });
     current = { page, title: 'Ghi chú', plain: 'Ghi chú' };
     main.innerHTML = notesPageHtml(titles);
@@ -180,6 +199,8 @@ function homeHtml() {
       <li><a href="#formulas"><span class="num"><svg><use href="#i-sigma"/></svg></span><span class="t">Bảng công thức</span><span class="tag" lang="en">FORMULA_SHEET</span></a></li>
       <li><a href="#signals"><span class="num"><svg><use href="#i-voice"/></svg></span><span class="t">Website và video</span><span class="tag" lang="en">WEB_VIDEO_MAPPING</span></a></li>
       <li><a href="#corrections"><span class="num"><svg><use href="#i-alert"/></svg></span><span class="t">Đính chính</span><span class="tag" lang="en">CORRECTIONS_AND_CAVEATS</span></a></li>
+      <li><a href="#cards"><span class="num"><svg><use href="#i-check"/></svg></span><span class="t">Thẻ ghi nhớ</span><span class="tag">Leitner</span></a></li>
+      <li><a href="#progress"><span class="num"><svg><use href="#i-sigma"/></svg></span><span class="t">Tiến độ và dữ liệu</span><span class="tag">xuất / nhập</span></a></li>
     </ul>
     <p class="notes-empty">Bản build ${esc(M.builtAt.slice(0, 10))} · nội dung ${source === 'enc' ? 'đã giải mã trong bộ nhớ' : 'đọc trực tiếp (chế độ phát triển)'}.</p>
   </article>`;

@@ -382,3 +382,27 @@ legend { padding: 0; margin-bottom: .4rem; }
 .exam-item { margin: 2rem 0 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
 .exam-item .attempt textarea { min-height: 7rem; }
 @media (max-width: 600px) { .num-row { grid-template-columns: minmax(0, 1fr) 7rem 1.4rem; } }
+
+/* Worked solutions from the pack: <details><summary>…</summary>…</details> inside one block. */
+.blk > details { border: 1px solid var(--rule-2); border-radius: .6rem; padding: .1rem 1rem; margin: .4rem 0; }
+.blk > details > summary { cursor: pointer; font-weight: 600; padding: .6rem 0; }
+.blk > details[open] > summary { border-bottom: 1px solid var(--rule-2); margin-bottom: .6rem; }
+.ex-link { margin: 2rem 0 0; }
+
+/* P6: flashcards, progress, data */
+.card-filters { display: flex; gap: 1rem; flex-wrap: wrap; margin: 0 0 1rem; }
+.card-filters label, form.inline label { display: inline-flex; gap: .5rem; align-items: center; font-size: .9rem; }
+.card-filters select, form.inline input { font: inherit; padding: .3rem .5rem; border: 1px solid var(--rule-2); border-radius: .4rem; background: var(--surface, transparent); color: inherit; }
+form.inline { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; margin: .8rem 0; }
+.boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: .5rem; margin-top: .8rem; }
+.boxes .bx { border: 1px solid var(--rule-2); border-radius: .5rem; padding: .5rem .6rem; }
+.boxes .bx b { display: block; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.boxes .bx span { font-size: .78rem; opacity: .75; }
+.flash .face { padding: .6rem 0; }
+.flash .face.back { border-top: 1px solid var(--rule-2); margin-top: .6rem; padding-top: 1rem; }
+.flash .grade { display: flex; gap: .6rem; flex-wrap: wrap; margin-top: 1rem; }
+.flash kbd, .btn kbd { font: inherit; font-size: .72rem; opacity: .7; border: 1px solid currentColor; border-radius: .25rem; padding: 0 .3rem; margin-left: .35rem; }
+.rows.prog li { position: relative; }
+.rows.prog .bar { height: 4px; background: var(--rule); border-radius: 2px; margin: -.2rem 1rem .6rem; overflow: hidden; }
+.rows.prog .bar i { display: block; height: 100%; background: currentColor; opacity: .55; }
+.big { font-size: 1.25rem; }
