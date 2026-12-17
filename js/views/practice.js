@@ -131,10 +131,10 @@ function logSummary(data) {
 
 export function renderPracticeList(main, data) {
   const chapters = [...new Set(data.problems.map((p) => p.chapter).filter((c) => c != null))].sort((a, b) => a - b);
-  main.innerHTML = `<article class="page" data-page="practice">
+  main.innerHTML = `<article class="page wide" data-page="practice">
     <header class="ch-head prose"><h1>Luyện bài</h1>
     <p class="lede">11 bài từ <code>PRACTICE_AND_SOLUTIONS.md</code>, đủ thang gợi ý. Mỗi bài có thể sinh biến thể số mới; đáp án của biến thể do solver tính lại.</p></header>
-    <ol class="rows">${data.problems.map((p) => {
+    <ol class="rows cols-2">${data.problems.map((p) => {
       const a = attempts.get(p.id);
       const tag = a.opened?.answer ? '<span class="tag ok">đã xem đáp án</span>' : a.text ? '<span class="tag">đang làm</span>' : '<span class="tag"></span>';
       return `<li><a href="${route(p.id)}"><span class="num">${p.num}</span><span class="t" lang="en">${p.titleHtml}</span>${tag}

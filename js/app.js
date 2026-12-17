@@ -90,7 +90,14 @@ async function route() {
     await render(page, target);
   } catch (e) {
     console.error(e);
-    main.innerHTML = `<div class="page prose"><h1>Không tìm thấy trang</h1><p>Đường dẫn <code>#${esc(raw)}</code> không có trong trang này. <a href="#home">Về trang đầu</a>.</p></div>`;
+    main.innerHTML = `<div class="page prose"><h1>Không tìm thấy trang</h1>
+      <p>Đường dẫn <code>#${esc(raw)}</code> không có trong trang này.</p>
+      <div class="notfound-actions">
+        <a class="btn primary" href="#home">Về trang đầu</a>
+        <a class="btn" href="#labs">Lab tương tác</a>
+        <a class="btn" href="#practice">Luyện bài</a>
+        <a class="btn" href="#formulas">Bảng công thức</a>
+      </div></div>`;
     current = { page, title: 'Không tìm thấy' };
   }
   $('#crumb').innerHTML = current.title;
@@ -196,16 +203,48 @@ function homeHtml() {
   const read = progress.get().read;
   const done = M.chapters.filter((c) => read[`ch${c.num}`]).length;
   const last = localStorage.getItem('mk14.lastChapter');
-  return `<article class="page" data-page="home">
-    <header class="ch-head prose"><h1>Advanced Microeconomics</h1>
-      <p class="lede">Ôn tập Pre-Master K14 từ pack tiếng Anh: 8 chương, lab tương tác, bài luyện có thang gợi ý. Đã đọc ${done}/${M.chapters.length} chương.</p>
-      ${last ? `<p><a class="btn primary" href="#${last}"><svg aria-hidden="true"><use href="#i-book"/></svg>Đọc tiếp Chương ${Number(last.slice(2))}</a></p>` : `<p><a class="btn primary" href="#ch00"><svg aria-hidden="true"><use href="#i-book"/></svg>Bắt đầu từ Chương 0</a></p>`}
-    </header>
+  const segs = M.chapters.map((c) => `<span class="${read[`ch${c.num}`] ? 'done' : ''}" title="Chương ${Number(c.num)}"></span>`).join('');
+  return `<article class="page wide" data-page="home">
+    <div class="home-hero">
+      <header class="ch-head prose" style="margin-bottom:0">
+        <h1>Advanced Microeconomics</h1>
+        <p class="lede">Ôn tập Pre-Master K14 từ pack tiếng Anh: 8 chương lý thuyết, 10 lab tương tác, 11 bài luyện có thang gợi ý.</p>
+        <div class="home-actions">
+          ${last ? `<a class="btn primary" href="#${last}"><svg aria-hidden="true"><use href="#i-book"/></svg>Đọc tiếp Chương ${Number(last.slice(2))}</a>` : `<a class="btn primary" href="#ch00"><svg aria-hidden="true"><use href="#i-book"/></svg>Bắt đầu từ Chương 0</a>`}
+          <a class="btn" href="#practice"><svg aria-hidden="true"><use href="#i-pencil"/></svg>Luyện bài</a>
+        </div>
+        <div class="prog-strip" role="img" aria-label="Đã đọc ${done} trên ${M.chapters.length} chương">
+          <div class="prog-strip-head"><span>Tiến độ đọc</span><span>${done}/${M.chapters.length} chương</span></div>
+          <div class="prog-segs">${segs}</div>
+        </div>
+      </header>
+      <aside class="home-moment" aria-label="Mô hình minh hoạ">
+        <div class="home-moment-head"><span>Consumer Choice · Hicks &amp; Slutsky</span><a href="#labs-consumer">Mở lab</a></div>
+        <svg class="mini-plot" viewBox="0 0 260 130" aria-hidden="true">
+          <line x1="22" y1="10" x2="22" y2="112" stroke="var(--rule-2)" stroke-width="1"/>
+          <line x1="22" y1="112" x2="248" y2="112" stroke="var(--rule-2)" stroke-width="1"/>
+          <line x1="22" y1="24" x2="224" y2="112" stroke="var(--s-blue)" stroke-width="2"/>
+          <line x1="22" y1="24" x2="128" y2="112" stroke="var(--s-orange)" stroke-width="2"/>
+          <line x1="22" y1="42" x2="150" y2="112" stroke="var(--s-green)" stroke-width="1.5" stroke-dasharray="5 3"/>
+          <path d="M 52 16 Q 92 78 210 92" stroke="var(--s-ic)" stroke-width="1.5" fill="none"/>
+          <path d="M 38 30 Q 64 82 152 104" stroke="var(--s-ic)" stroke-width="1.25" fill="none" opacity=".7"/>
+          <circle cx="112" cy="63" r="4" fill="var(--s-blue)"/>
+          <circle cx="72" cy="65" r="4" fill="var(--s-orange)"/>
+          <circle cx="88" cy="78" r="3.5" fill="var(--s-green)"/>
+        </svg>
+        <div class="home-stats">
+          <div><b>${M.chapters.length}</b><span>chương</span></div>
+          <div><b>${LABS.length}</b><span>lab</span></div>
+          <div><b>11</b><span>bài luyện</span></div>
+          <div><b>128</b><span>thẻ ôn</span></div>
+        </div>
+      </aside>
+    </div>
     ${BANNER}
     <h2 class="section-title">Chương</h2>
-    <ol class="rows">${M.chapters.map((c) => `<li><a href="#ch${c.num}"><span class="num">${c.num}</span><span class="t" lang="en">${esc(c.shortTitle)}</span>${read[`ch${c.num}`] ? '<span class="tag ok">đã đọc</span>' : `<span class="tag">${c.sections.filter((s) => s.title).length} mục</span>`}</a></li>`).join('')}</ol>
+    <ol class="rows cols-2">${M.chapters.map((c) => `<li><a href="#ch${c.num}"><span class="num">${c.num}</span><span class="t" lang="en">${esc(c.shortTitle)}</span>${read[`ch${c.num}`] ? '<span class="tag ok">đã đọc</span>' : `<span class="tag">${c.sections.filter((s) => s.title).length} mục</span>`}</a></li>`).join('')}</ol>
     <h2 class="section-title">Tài liệu khác trong pack</h2>
-    <ul class="rows">
+    <ul class="rows cols-2">
       <li><a href="#guide"><span class="num"><svg><use href="#i-book"/></svg></span><span class="t">Ôn nhanh</span><span class="tag" lang="en">STUDY_GUIDE</span></a></li>
       <li><a href="#formulas"><span class="num"><svg><use href="#i-sigma"/></svg></span><span class="t">Bảng công thức</span><span class="tag" lang="en">FORMULA_SHEET</span></a></li>
       <li><a href="#signals"><span class="num"><svg><use href="#i-voice"/></svg></span><span class="t">Website và video</span><span class="tag" lang="en">WEB_VIDEO_MAPPING</span></a></li>
@@ -218,9 +257,9 @@ function homeHtml() {
 }
 
 function labsHtml() {
-  return `<article class="page" data-page="labs">
+  return `<article class="page wide" data-page="labs">
     <header class="ch-head prose"><h1>Lab tương tác</h1><p class="lede">Kéo tham số, nhìn điểm tối ưu và các con số thay đổi. Mỗi lab cũng nằm ngay trong chương liên quan.</p></header>
-    <ol class="rows">${[...LABS].sort((a, b) => a.ch - b.ch).map((l) => `<li>${l.load ? `<a href="#labs-${l.id}">` : '<a aria-disabled="true" style="pointer-events:none">'}<span class="num">${l.ch}</span><span class="t">${l.title}</span><span class="tag${l.load ? ' ok' : ''}">${l.load ? 'dùng được' : 'sắp có'}</span><span class="d">${l.d}</span></a></li>`).join('')}</ol>
+    <ol class="rows cols-2">${[...LABS].sort((a, b) => a.ch - b.ch).map((l) => `<li>${l.load ? `<a href="#labs-${l.id}">` : '<a aria-disabled="true" style="pointer-events:none">'}<span class="num">${l.ch}</span><span class="t">${l.title}</span>${l.load ? '<span></span>' : '<span class="tag">sắp có</span>'}<span class="d">${l.d}</span></a></li>`).join('')}</ol>
   </article>`;
 }
 

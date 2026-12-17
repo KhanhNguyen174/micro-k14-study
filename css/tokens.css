@@ -25,19 +25,25 @@
   --font-ui: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-  --step--1: 0.8125rem;
-  --step-0: 0.9375rem;       /* UI */
-  --read: 1.125rem;          /* reading text */
+  --step--2: 0.75rem;        /* 12px: meta, hints, legend, badges */
+  --step--1: 0.8125rem;      /* 13px: secondary labels, nav */
+  --step-0: 0.9375rem;       /* 15px: UI */
+  --read: 1.125rem;          /* 18px: reading text */
   --step-1: 1.25rem;
   --step-2: 1.5rem;
-  --step-3: 2rem;
-  --step-4: 2.5rem;
+  --step-3: 1.875rem;
+  --step-4: 2.375rem;
 
   --nav-w: 280px;
   --drawer-w: 380px;
-  --measure: 68ch;
-  --radius: 10px;
-  --radius-s: 6px;
+  --measure: 76ch;
+  --page-w: 1020px;
+  --wide-w: 1200px;
+  --radius-s: 4px;
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -48,7 +54,7 @@
   --sheet: #1c2731;
   --ink: #e2e8eb;
   --ink-2: #b3c0c8;
-  --ink-3: #8c9ba5;
+  --ink-3: #96a5af;
   --rule: #2a3843;
   --rule-2: #36474f;
   --blue: #7cb8e0;

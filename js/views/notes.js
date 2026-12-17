@@ -51,10 +51,10 @@ export function notesPageHtml(titles) {
   const all = notes.all().sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   const byPage = new Map();
   for (const n of all) (byPage.get(n.page) || byPage.set(n.page, []).get(n.page)).push(n);
-  return `<article class="page" data-page="notes">
+  return `<article class="page wide" data-page="notes">
     <header class="ch-head prose"><h1>Ghi chú</h1>
     <p class="lede">Ghi chú lưu trong trình duyệt này, theo từng đoạn. Xuất / nhập JSON để chuyển máy hoặc gửi nhau ở trang <a href="#progress">Tiến độ và dữ liệu</a>.</p></header>
     ${all.length ? '' : '<p class="notes-empty">Chưa có ghi chú nào.</p>'}
-    ${[...byPage].map(([page, list]) => `<section class="note-group"><h3>${esc(titles[page] || page)}</h3>${list.map((n) => noteHtml(n, { link: true, pageTitle: titles[page] })).join('')}</section>`).join('')}
+    <div class="notes-grid">${[...byPage].map(([page, list]) => `<section class="note-group"><h3>${esc(titles[page] || page)}</h3>${list.map((n) => noteHtml(n, { link: true, pageTitle: titles[page] })).join('')}</section>`).join('')}</div>
   </article>`;
 }

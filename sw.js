@@ -1,6 +1,6 @@
 // Offline shell for the published, encrypted site. Learning content is cached only
 // as content.enc; decrypted content remains in memory in the page.
-const CACHE = 'mk14-shell-v2';
+const CACHE = 'mk14-shell-v3';
 const SHELL = [
   './', './index.html', './content.enc',
   './css/tokens.css', './css/base.css', './css/components.css', './css/print.css',

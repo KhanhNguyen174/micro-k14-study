@@ -27,7 +27,7 @@ export function renderCards(main, data, manifest) {
       <label>Loại <select data-f="kind">${[['all', 'Tất cả'], ['formula', 'Công thức'], ['practice', 'Bài tự luyện']].map(([v, t]) => `<option value="${v}"${filter.kind === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
     </div>`;
 
-  const shell = (inner) => `<article class="page" data-page="cards">
+  const shell = (inner) => `<article class="page wide" data-page="cards">
     <header class="ch-head prose"><h1>Thẻ ghi nhớ</h1>
     <p class="lede">Hộp Leitner 5 ngăn (lặp lại sau 1, 2, 4, 8, 16 ngày). Thẻ công thức lấy từ bảng công thức; thẻ bài tự luyện lấy từ phần Self-practice của từng chương. Tự đánh giá trung thực: nhớ nghĩa là làm được không nhìn đáp án.</p></header>
     ${filters}${inner}</article>`;
@@ -138,25 +138,27 @@ export function renderProgress(main, { manifest, cards, problems, titles, toast 
   }).join('');
 
   const names = profiles();
-  main.innerHTML = `<article class="page" data-page="progress">
+  main.innerHTML = `<article class="page wide" data-page="progress">
     <header class="ch-head prose"><h1>Tiến độ và dữ liệu</h1>
     <p class="lede">Mọi thứ lưu trong trình duyệt này, theo tên hồ sơ. Xuất ra tệp JSON để sao lưu hoặc gửi cho nhau.</p></header>
 
-    <section class="box"><header><h2>Ngày thi</h2></header>
-      ${countdown == null ? '<p>Chưa nhập ngày thi Micro (lịch thi chưa được xác nhận). Nhập khi đã có để hiện đếm ngược.</p>'
-        : `<p class="big"><strong>${countdown >= 0 ? `Còn ${countdown} ngày` : `Đã qua ${-countdown} ngày`}</strong> · ${esc(st.examDate)}</p>`}
-      <form class="inline" data-exam><label>Ngày thi <input type="date" name="d" value="${esc(st.examDate || '')}"></label>
-        <button class="btn small">Lưu</button>${st.examDate ? '<button type="button" class="btn small quiet" data-exam-clear>Xoá</button>' : ''}</form>
-    </section>
+    <div class="prog-top">
+      <section class="box"><header><h2>Ngày thi</h2></header>
+        ${countdown == null ? '<p>Chưa nhập ngày thi Micro (lịch thi chưa được xác nhận). Nhập khi đã có để hiện đếm ngược.</p>'
+          : `<p class="big"><strong>${countdown >= 0 ? `Còn ${countdown} ngày` : `Đã qua ${-countdown} ngày`}</strong> · ${esc(st.examDate)}</p>`}
+        <form class="inline" data-exam><label>Ngày thi <input type="date" name="d" value="${esc(st.examDate || '')}"></label>
+          <button class="btn small">Lưu</button>${st.examDate ? '<button type="button" class="btn small quiet" data-exam-clear>Xoá</button>' : ''}</form>
+      </section>
 
-    <section class="box"><header><h2>Hôm nay</h2></header>
-      <p><strong>${sum.due}</strong> thẻ đến hạn trong ${sum.total} thẻ. ${sum.due ? '<a class="btn small primary" href="#cards">Học thẻ</a>' : ''}</p>
-      ${untried.length ? `<p>Bài chưa tự chấm lần nào: ${untried.map((p) => `<a href="#practice-${p.id.toLowerCase()}">Bài ${p.num}</a>`).join(', ')}.</p>` : (problems.length ? '<p>Đã tự chấm ít nhất một lần cả 11 bài.</p>' : '')}
-      ${Object.keys(byTag).length ? `<p>Lỗi hay gặp: ${Object.entries(byTag).sort((a, b) => b[1] - a[1]).map(([t, k]) => `<span class="chip">${esc(TAGS[t] || t)} · ${k}</span>`).join(' ')}</p>` : ''}
-    </section>
+      <section class="box"><header><h2>Hôm nay</h2></header>
+        <p><strong>${sum.due}</strong> thẻ đến hạn trong ${sum.total} thẻ. ${sum.due ? '<a class="btn small primary" href="#cards">Học thẻ</a>' : ''}</p>
+        ${untried.length ? `<p style="margin-bottom:.4rem">Bài chưa tự chấm lần nào:</p><div class="chips" style="margin-bottom:.75rem">${untried.map((p) => `<a class="chip" href="#practice-${p.id.toLowerCase()}">Bài ${p.num}</a>`).join('')}</div>` : (problems.length ? '<p>Đã tự chấm ít nhất một lần cả 11 bài.</p>' : '')}
+        ${Object.keys(byTag).length ? `<p style="margin-bottom:.4rem">Lỗi hay gặp:</p><div class="chips static">${Object.entries(byTag).sort((a, b) => b[1] - a[1]).map(([t, k]) => `<span class="chip">${esc(TAGS[t] || t)} · ${k}</span>`).join('')}</div>` : ''}
+      </section>
+    </div>
 
     <h2 class="section-title">Từng chương</h2>
-    <ol class="rows prog">${rows}</ol>
+    <ol class="rows cols-2 prog">${rows}</ol>
 
     <h2 class="section-title">Dữ liệu của bạn</h2>
     <section class="box">
