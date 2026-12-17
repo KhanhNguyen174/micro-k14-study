@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { encryptBundle, decryptBundle, BadPassword, MIN_ITER } from '../js/crypto.js';
+import { encryptBundle, encryptBundleMulti, decryptBundle, BadPassword, MIN_ITER } from '../js/crypto.js';
 
 const bundle = {
   app: 'mk14',
@@ -50,4 +50,18 @@ test('weak settings are refused', async () => {
   await assert.rejects(encryptBundle(bundle, PASS, 1000), /iterations/);
   const env = await encryptBundle(bundle, PASS);
   await assert.rejects(decryptBundle({ ...env, iter: 1000 }, PASS), /UNSUPPORTED_FORMAT/);
+});
+
+test('multi-user v2: each account decrypts with its own password and rejects others', async () => {
+  const accounts = { thuydang: 'alpha-pass-1', khanhnguyen: 'beta-pass-2' };
+  const env = await encryptBundleMulti(bundle, accounts);
+  assert.equal(env.v, 2);
+  assert.deepEqual(await decryptBundle(env, 'alpha-pass-1', 'ThuyDang'), bundle);
+  assert.deepEqual(await decryptBundle(env, 'beta-pass-2', 'khanhnguyen'), bundle);
+  await assert.rejects(decryptBundle(env, 'beta-pass-2', 'thuydang'), BadPassword);
+  await assert.rejects(decryptBundle(env, 'alpha-pass-1', 'unknown'), BadPassword);
+  const s = JSON.stringify(env);
+  for (const needle of ['alpha-pass-1', 'beta-pass-2', 'Consumers and demand']) {
+    assert.ok(!s.includes(needle), `found "${needle}" in v2 envelope`);
+  }
 });

@@ -4,6 +4,7 @@ import { review, isDue, summarize, ymd } from '../srs.js';
 import { makeExport, parseExport, mergeData, notesMarkdown } from '../backup.js';
 import { renderMath } from '../math.js';
 import { hydrate, esc } from './read.js';
+import { source } from '../loader.js';
 import { TAGS } from './practice.js';
 
 const BOX_NAMES = ['Mới', 'Hộp 1 · 1 ngày', 'Hộp 2 · 2 ngày', 'Hộp 3 · 4 ngày', 'Hộp 4 · 8 ngày', 'Hộp 5 · 16 ngày'];
@@ -169,7 +170,8 @@ export function renderProgress(main, { manifest, cards, problems, titles, toast 
       <p style="display:flex;gap:.6rem;flex-wrap:wrap">
         <button class="btn primary" data-export>Xuất JSON</button>
         <label class="btn" tabindex="0" data-import-label>Nhập JSON<input type="file" accept="application/json,.json" data-import hidden></label>
-        <button class="btn" data-export-md${noteCount ? '' : ' disabled'}>Xuất ghi chú (Markdown)</button></p>
+        <button class="btn" data-export-md${noteCount ? '' : ' disabled'}>Xuất ghi chú (Markdown)</button>
+        ${source === 'enc' ? '<button class="btn quiet" data-lock>Khoá / đổi tài khoản</button>' : ''}</p>
       <p class="note-line">Nhập sẽ <em>gộp</em>: mục mới hơn thắng, mục chỉ có ở một bên được giữ nguyên. Bạn xem số lượng và xác nhận trước khi ghi. Tệp xuất chứa ghi chú và bài làm của bạn, không chứa nội dung giáo trình.</p>
     </section>
   </article>`;
@@ -193,6 +195,7 @@ export function renderProgress(main, { manifest, cards, problems, titles, toast 
       toast('Đã xuất tệp JSON.');
     }
     if (b.hasAttribute('data-export-md')) download(`micro-k14-ghi-chu-${ymd(new Date())}.md`, notesMarkdown(notes.all(), titles), 'text/markdown');
+    if (b.hasAttribute('data-lock')) location.reload();
   };
   main.onchange = async (e) => {
     if (!e.target.matches('[data-import]')) return;

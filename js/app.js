@@ -2,7 +2,7 @@
 import { needsUnlock, getJSON, source } from './loader.js';
 import { showUnlock } from './unlock.js';
 import { renderMath } from './math.js';
-import { notes, progress, onChange, examState } from './store.js';
+import { notes, progress, onChange, examState, profile } from './store.js';
 import { chapterView, docView, hydrate, markNotes, esc, BANNER } from './views/read.js';
 import { drawerHtml, notesPageHtml, quoteOf } from './views/notes.js';
 import { renderPracticeList, renderProblem, renderExam, stopTimers } from './views/practice.js';
@@ -46,7 +46,7 @@ async function start() {
 function renderNav() {
   const read = progress.get().read;
   nav.innerHTML = `
-    <div class="nav-head"><a class="brand" href="#home">Micro K14</a><small>Pre-Master</small></div>
+    <div class="nav-head"><a class="brand" href="#home">Micro K14</a><small>${esc(profile())}</small></div>
     <div class="nav-group"><p class="nav-label">Chương</p><ol>
       ${M.chapters.map((c) => `<li><a class="item" href="#ch${c.num}" data-page="ch${c.num}"><span class="num">${c.num}</span><span lang="en">${esc(c.shortTitle)}</span>${read[`ch${c.num}`] ? '<span class="done" title="Đã đọc"><svg aria-label="Đã đọc"><use href="#i-check"/></svg></span>' : '<span></span>'}</a>
         <div class="sections" data-for="ch${c.num}" hidden>${c.sections.filter((s) => s.title).map((s) => `<a href="#ch${c.num}/${esc(s.id)}" data-sec="${esc(s.id)}" lang="en">${esc(s.title)}</a>`).join('')}</div></li>`).join('')}
@@ -74,7 +74,7 @@ function updateNavCurrent() {
   nav.querySelectorAll('.sections').forEach((d) => (d.hidden = d.dataset.for !== page));
   const tab = page.startsWith('ch') || ['guide', 'formulas', 'signals', 'corrections', 'home'].includes(page) ? 'read' : page;
   document.querySelectorAll('.tabbar a').forEach((a) => (a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  const last = localStorage.getItem('mk14.lastChapter');
+  const last = localStorage.getItem(`mk14.${profile()}.lastChapter`);
   if (last) document.querySelector('.tabbar [data-tab="read"]').href = `#${last}`;
 }
 
@@ -121,7 +121,7 @@ async function render(page, target) {
     const [ch, signals, corrections] = await Promise.all([getJSON(`chapters/${m[1]}.json`), getJSON('exam-signals.json'), getJSON('corrections.json')]);
     current = { page, title: `Chương ${Number(m[1])} · <span lang="en">${esc(ch.shortTitle)}</span>`, plain: `Chương ${Number(m[1])}` };
     main.innerHTML = chapterView(ch, { manifest: M, signals, corrections });
-    localStorage.setItem('mk14.lastChapter', page);
+    localStorage.setItem(`mk14.${profile()}.lastChapter`, page);
     hydrate(main);
     mountLabs(main);
     observeSections(page);
@@ -202,7 +202,7 @@ async function render(page, target) {
 function homeHtml() {
   const read = progress.get().read;
   const done = M.chapters.filter((c) => read[`ch${c.num}`]).length;
-  const last = localStorage.getItem('mk14.lastChapter');
+  const last = localStorage.getItem(`mk14.${profile()}.lastChapter`);
   const segs = M.chapters.map((c) => `<span class="${read[`ch${c.num}`] ? 'done' : ''}" title="Chương ${Number(c.num)}"></span>`).join('');
   return `<article class="page wide" data-page="home">
     <div class="home-hero">

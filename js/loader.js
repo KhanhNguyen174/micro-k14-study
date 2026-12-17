@@ -28,8 +28,8 @@ export async function fetchEnvelope() {
   return r.json();
 }
 
-export async function unlock(envelope, passphrase) {
-  bundle = (await decryptBundle(envelope, passphrase)).files;
+export async function unlock(envelope, passphrase, username = '') {
+  bundle = (await decryptBundle(envelope, passphrase, username)).files;
 }
 
 export async function getJSON(path) {
