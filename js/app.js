@@ -2,18 +2,21 @@
 import { needsUnlock, getJSON, source } from './loader.js';
 import { showUnlock } from './unlock.js';
 import { renderMath } from './math.js';
-import { notes, progress, onChange } from './store.js';
+import { notes, progress, onChange, examState } from './store.js';
 import { chapterView, docView, hydrate, markNotes, esc, BANNER } from './views/read.js';
 import { drawerHtml, notesPageHtml, quoteOf } from './views/notes.js';
 import { renderPracticeList, renderProblem, renderExam, stopTimers } from './views/practice.js';
 import { LABS, labById } from './labs/registry.js';
 import { renderCards, renderProgress } from './views/study.js';
+import { askDrawerHtml, blockText } from './ask.js';
 
 const $ = (s) => document.querySelector(s);
 const main = $('#main'), nav = $('#nav'), drawer = $('#drawer');
 let M; // manifest
 let current = { page: 'home', title: '' };
 let draft = null;
+let drawerMode = null; // 'notes' | 'ask' | null
+let askCtx = null, askMode = 'explain', askProvider = null;
 
 
 
@@ -82,6 +85,7 @@ async function route() {
   closeNav();
   stopTimers();
   draft = null; // an unsaved note belongs to the page it was started on
+  askProvider = null;
   try {
     await render(page, target);
   } catch (e) {
@@ -92,7 +96,7 @@ async function route() {
   $('#crumb').innerHTML = current.title;
   document.title = `${current.plain || 'Micro K14'} · Ôn tập`;
   updateNavCurrent();
-  if (!drawer.hidden) openDrawer(false);
+  if (!drawer.hidden) { if (drawerMode === 'notes') openDrawer(false); else closeDrawer(); }
   updateCount();
   if (target) {
     const el = document.getElementById(target) || main.querySelector(`[data-bid="${CSS.escape(target)}"]`);
@@ -141,11 +145,17 @@ async function render(page, target) {
     const p = data.problems.find((x) => x.id === `P${m[1]}`);
     if (!p) throw new Error('no problem');
     current = { page, title: `Luyện bài · Bài ${p.num}${m[2] ? ' · biến thể' : ''}`, plain: `Bài ${p.num}` };
-    renderProblem(main, data, p.id, m[2] ? +m[2] : null);
+    renderProblem(main, data, p.id, m[2] ? +m[2] : null, {
+      onAsk: (mode, ctx) => openAsk(ctx, mode),
+      setAsk: (fn) => { askProvider = fn; },
+    });
     return;
   } else if (page === 'exam') {
     const data = await getJSON('problems.json');
     current = { page, title: 'Đề thi luyện tập', plain: 'Đề thi' };
+    askProvider = () => (examState.get()?.submitted
+      ? null
+      : { blocked: 'Đang làm đề thi — Ask Claude tạm tắt để tránh lộ gợi ý và đáp án. Nộp bài xong bạn có thể hỏi lại.' });
     renderExam(main, data);
     return;
   } else if (page === 'labs') {
@@ -155,6 +165,7 @@ async function render(page, target) {
     const lab = LABS.find((l) => l.id === m[1] && l.load);
     if (!lab) throw new Error('no lab');
     current = { page, title: `Lab · ${lab.title}`, plain: lab.title };
+    askProvider = () => ({ kind: 'block', title: `Lab · ${lab.title}`, src: `Chương ${lab.ch}`, text: `${lab.title}: ${lab.d}` });
     main.innerHTML = `<article class="page wide" data-page="${page}">
       <header class="ch-head prose"><h1>${lab.title}</h1><p class="lede">${lab.d}. Đọc kèm <a href="#ch${String(lab.ch).padStart(2, '0')}">Chương ${lab.ch}</a>.</p></header>
       <section class="lab-embed" style="margin:0" data-lab="${lab.id}"><div class="lab-mount"></div></section></article>`;
@@ -238,17 +249,38 @@ function observeSections(page) {
   main.querySelectorAll('section.sec[data-sec]').forEach((s) => io.observe(s));
 }
 
-// ---------------- drawer (notes) ----------------
+// ---------------- drawer (notes & Ask Claude) ----------------
 function openDrawer(focus = true) {
   const presentIds = new Set([...main.querySelectorAll('.blk[data-bid]')].map((e) => e.dataset.bid));
+  drawerMode = 'notes';
+  drawer.setAttribute('aria-label', 'Ghi chú');
   drawer.innerHTML = drawerHtml({ page: current.page, pageTitle: current.plain, draft, presentIds: presentIds.size ? presentIds : null });
   drawer.hidden = false;
   $('#drawer-toggle').setAttribute('aria-expanded', 'true');
+  $('#ask-toggle').setAttribute('aria-expanded', 'false');
   if (focus) (drawer.querySelector('textarea') || drawer.querySelector('[data-close-drawer]')).focus();
 }
-function closeDrawer() {
-  drawer.hidden = true; draft = null;
+function blockContext(el) {
+  if (!el) return null;
+  const sec = el.closest('section.sec')?.querySelector('h2')?.textContent?.trim();
+  const title = sec ? `${current.plain} · ${sec}` : current.plain;
+  return { kind: 'block', title, src: el.dataset.src || '', text: blockText(el) };
+}
+function openAsk(ctx, mode = 'explain') {
+  drawerMode = 'ask';
+  askCtx = ctx;
+  askMode = mode;
+  drawer.setAttribute('aria-label', 'Ask Claude');
+  drawer.innerHTML = askDrawerHtml({ ctx: askCtx, modeId: askMode });
+  drawer.hidden = false;
+  $('#ask-toggle').setAttribute('aria-expanded', 'true');
   $('#drawer-toggle').setAttribute('aria-expanded', 'false');
+  (drawer.querySelector('[data-ask-copy]') || drawer.querySelector('[data-close-drawer]'))?.focus();
+}
+function closeDrawer() {
+  drawer.hidden = true; drawerMode = null; draft = null;
+  $('#drawer-toggle').setAttribute('aria-expanded', 'false');
+  $('#ask-toggle').setAttribute('aria-expanded', 'false');
 }
 function noteFor(el) {
   if (!el) return toast('Không có đoạn nào để ghi chú ở trang này.');
@@ -280,7 +312,13 @@ function bindShell() {
   setTheme(document.documentElement.dataset.theme);
   window.addEventListener('hashchange', route);
   $('#theme-toggle').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true));
-  $('#drawer-toggle').addEventListener('click', () => (drawer.hidden ? openDrawer() : closeDrawer()));
+  $('#drawer-toggle').addEventListener('click', () => (!drawer.hidden && drawerMode === 'notes' ? closeDrawer() : openDrawer()));
+  $('#ask-toggle').addEventListener('click', () => {
+    if (!drawer.hidden && drawerMode === 'ask') return closeDrawer();
+    if (askProvider) return openAsk(askProvider());
+    const blk = currentBlock() || main.querySelector('.blk[data-bid]:not(h2,h3,h4)');
+    openAsk(blk ? blockContext(blk) : null);
+  });
   $('#nav-open').addEventListener('click', openNav);
   $('#scrim').addEventListener('click', closeNav);
   onChange(() => { markNotes(main); updateCount(); });
@@ -288,6 +326,8 @@ function bindShell() {
   main.addEventListener('click', (e) => {
     const nb = e.target.closest('[data-note]');
     if (nb) return noteFor(nb.closest('.blk'));
+    const ab = e.target.closest('[data-ask]');
+    if (ab) return openAsk(blockContext(ab.closest('.blk')));
     const rd = e.target.closest('[data-read]');
     if (rd) {
       const on = rd.getAttribute('aria-pressed') !== 'true';
@@ -303,6 +343,26 @@ function bindShell() {
 
   drawer.addEventListener('click', (e) => {
     if (e.target.closest('[data-close-drawer]')) return closeDrawer();
+    const sw = e.target.closest('[data-ask-switch]');
+    if (sw) {
+      askMode = sw.dataset.askSwitch;
+      drawer.innerHTML = askDrawerHtml({ ctx: askCtx, modeId: askMode });
+      drawer.querySelector(`[data-ask-switch="${askMode}"]`)?.focus();
+      return;
+    }
+    const cp = e.target.closest('[data-ask-copy]');
+    if (cp) {
+      const ta = drawer.querySelector('#ask-prompt');
+      if (!ta) return;
+      const done = () => {
+        cp.textContent = 'Đã chép ✓';
+        setTimeout(() => { if (cp.isConnected) cp.textContent = 'Copy prompt'; }, 1800);
+        toast('Đã chép prompt — dán vào Claude.');
+      };
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(ta.value).then(done, () => { ta.select(); document.execCommand('copy'); done(); });
+      else { ta.select(); document.execCommand('copy'); done(); }
+      return;
+    }
     if (e.target.closest('[data-cancel]')) { draft = null; return openDrawer(); }
     if (e.target.closest('[data-add-current]')) return noteFor(currentBlock());
     const del = e.target.closest('[data-del]');
@@ -336,6 +396,10 @@ function bindShell() {
       h?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     }
   });
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch((error) => console.warn('Không đăng ký được offline cache.', error));
 }
 
 boot();

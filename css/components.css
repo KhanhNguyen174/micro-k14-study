@@ -130,14 +130,14 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px
 
 /* ---------- Content blocks: note gutter ---------- */
 .blk { position: relative; }
-.blk-tools { position: absolute; left: -2.75rem; top: .1rem; opacity: 0; transition: opacity .15s; }
+.blk-tools { position: absolute; left: -2.75rem; top: .1rem; display: flex; flex-direction: column; gap: .15rem; opacity: 0; transition: opacity .15s; }
 .blk:hover > .blk-tools, .blk:focus-within > .blk-tools, .blk.has-note > .blk-tools { opacity: 1; }
 .blk-tools .icon-btn { width: 2rem; height: 2rem; color: var(--ink-3); }
 .blk.has-note > .blk-tools .icon-btn { color: var(--blue); }
 .blk.flash { animation: flash 1.6s var(--ease-out); }
 @keyframes flash { 0% { background: var(--blue-wash); } 100% { background: transparent; } }
 @media (max-width: 1180px) and (min-width: 1024px), (max-width: 860px) {
-  .blk-tools { position: static; float: right; margin: -.25rem -.5rem 0 .5rem; }
+  .blk-tools { position: static; float: right; flex-direction: row; margin: -.25rem -.5rem 0 .5rem; }
   .blk:not(.has-note) > .blk-tools { display: none; }
 }
 
@@ -406,3 +406,16 @@ form.inline { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; m
 .rows.prog .bar { height: 4px; background: var(--rule); border-radius: 2px; margin: -.2rem 1rem .6rem; overflow: hidden; }
 .rows.prog .bar i { display: block; height: 100%; background: currentColor; opacity: .55; }
 .big { font-size: 1.25rem; }
+
+/* P7: Ask Claude */
+.ask-bar { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; margin: 1.25rem 0; }
+.ask-lbl { font-size: var(--step--1); font-weight: 600; color: var(--ink-2); margin-right: .2rem; }
+.ask-panel { display: flex; flex-direction: column; gap: .8rem; }
+.ask-ctx { padding: .65rem .8rem; border-radius: var(--radius-s); background: var(--paper-2); border: 1px solid var(--rule); font-size: var(--step--1); overflow-wrap: anywhere; }
+.ask-ctx-title { font-weight: 600; color: var(--ink); }
+.ask-ctx-src { margin-top: .2rem; color: var(--ink-2); font-size: .75rem; }
+.ask-modes { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ask-modes .btn.active { background: var(--blue-wash); border-color: var(--blue); color: var(--blue); }
+.ask-persona { margin: 0; font-size: var(--step--1); color: var(--ink-2); }
+.ask-prompt { flex: 1; min-height: 15rem; font-family: var(--font-mono); font-size: .8rem; line-height: 1.5; }
+.ask-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }

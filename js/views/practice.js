@@ -6,6 +6,7 @@ import { solveProblem, variant, PROBLEM_SOLVER } from '../solvers/index.js';
 import { mathHtml } from '../solvers/util.js';
 import { grade } from '../numparse.js';
 import { renderMath } from '../math.js';
+import { modesFor, htmlToText } from '../ask.js';
 
 const LEVEL = { 1: 'L1 Basic', 2: 'L2 Syllabus', 3: 'L3 Exam' };
 export const TAGS = {
@@ -169,7 +170,7 @@ export function renderPracticeList(main, data) {
 }
 
 // ---------------------------------------------------------------- one problem
-export function renderProblem(main, data, id, seed) {
+export function renderProblem(main, data, id, seed, opts = {}) {
   const m = model(data, id, seed);
   if (!m) throw new Error('no problem');
   const { p } = m;
@@ -193,6 +194,10 @@ export function renderProblem(main, data, id, seed) {
       <label for="attempt">Bài làm của bạn <span class="saved" id="saved">${a.text ? 'đã lưu' : ''}</span></label>
       <textarea id="attempt" placeholder="Viết các bước giải trước khi mở gợi ý. Tự lưu trong trình duyệt.">${esc(a.text)}</textarea>
     </section>
+    <div class="ask-bar" aria-label="Ask Claude">
+      <span class="ask-lbl">Ask Claude:</span>
+      ${modesFor('problem').map((x) => `<button type="button" class="btn small" data-ask-mode="${x.id}">${esc(x.label)}</button>`).join('')}
+    </div>
     ${numericHtml(m, a.numbers || {})}
     <section class="ladder" aria-label="Thang gợi ý">
       <h2>Thang gợi ý</h2>
@@ -235,11 +240,33 @@ export function renderProblem(main, data, id, seed) {
     if (b.hasAttribute('data-open-all')) rungs.forEach((r) => (op[r.key] ||= now)); else op[b.dataset.open] = now;
     attempts.save(m.key, { opened: op, text: ta.value, numbers: numbers() });
     const y = window.scrollY;
-    renderProblem(main, data, id, seed);
+    renderProblem(main, data, id, seed, opts);
     window.scrollTo(0, y);
     main.querySelector(`[data-rung="${b.dataset.open}"] .content`)?.focus({ preventScroll: true });
   });
   bindSelfGrade(main, { key: m.key, base: id, chapter: p.chapter });
+  const readAskCtx = () => {
+    const typedNums = m.answers
+      .map((x) => { const v = main.querySelector(`[data-ans="${x.key}"]`)?.value?.trim(); return v ? `${x.label}: ${v}` : null; })
+      .filter(Boolean);
+    const solParts = m.stepRungs.map((s) => (s.title ? `${s.title}: ${htmlToText(s.html)}` : htmlToText(s.html)));
+    if (m.answerHtml) solParts.push(htmlToText(m.answerHtml));
+    return {
+      kind: 'problem',
+      title: `Bài ${p.num}${seed ? ` · biến thể #${seed}` : ''} · ${p.title}`,
+      src: seed ? `${p.src} (biến thể #${seed})` : p.src,
+      text: htmlToText(m.statement),
+      attempt: ta.value,
+      numbers: typedNums,
+      solution: solParts.join('\n\n'),
+      answers: m.answers.map((x) => `${x.label}: ${fmt(x.value)}`).join('; '),
+    };
+  };
+  opts.setAsk?.(readAskCtx);
+  main.querySelector('.ask-bar')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ask-mode]');
+    if (b) opts.onAsk?.(b.dataset.askMode, readAskCtx());
+  });
 }
 
 // ---------------------------------------------------------------- exam

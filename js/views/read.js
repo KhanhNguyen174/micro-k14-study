@@ -15,7 +15,7 @@ export const BANNER = `
   </aside>`;
 
 function blockHtml(b, page) {
-  const tools = `<div class="blk-tools"><button class="icon-btn" data-note="${esc(b.id)}" aria-label="Ghi chú cho đoạn này" title="Ghi chú (n)"><svg><use href="#i-note"/></svg></button></div>`;
+  const tools = `<div class="blk-tools"><button class="icon-btn" data-note="${esc(b.id)}" aria-label="Ghi chú cho đoạn này" title="Ghi chú (n)"><svg><use href="#i-note"/></svg></button><button class="icon-btn" data-ask="${esc(b.id)}" aria-label="Hỏi Claude về đoạn này" title="Ask Claude"><svg><use href="#i-ask"/></svg></button></div>`;
   const attrs = `class="blk" data-bid="${esc(b.id)}" data-src="${esc(b.src)}" data-page="${esc(page)}"`;
   if (b.type === 'heading') {
     const tag = `h${Math.min(b.level, 4)}`;
