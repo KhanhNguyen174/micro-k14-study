@@ -52,6 +52,14 @@ function makeResolver(file, { figures, noVideoLinks }) {
   };
 }
 
+// Past papers are editorial files: links go straight to site routes, checked once every section is known.
+const examResolver = (file, figures) => (href) => {
+  if (/^#(ch|ex)\d\d\/[\w-]+$/.test(href)) return { href };
+  const f = href.match(/^figures\/(k\d+-[\w-]+\.svg)$/);
+  if (f && figures.includes(f[1])) return { figure: f[1] };
+  throw new Error(`${file}: unmapped link "${href}"`);
+};
+
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
 function chapterExtras(doc) {
@@ -83,12 +91,12 @@ export function build({ pack, editorial, out, noVideoLinks = false, quiet = fals
   const report = { files: {}, lint: [], fixes: [], links: [], figures };
   const sources = {};
 
-  const load = (rel) => {
-    const raw = readFileSync(join(pack, rel), 'utf8');
+  const load = (rel, { path = join(pack, rel), resolve = makeResolver(rel, { figures, noVideoLinks }) } = {}) => {
+    const raw = readFileSync(path, 'utf8');
     sources[rel] = sha(raw);
     const { text, applied } = applyFixes(raw, FIXES, rel);
     report.fixes.push(...applied);
-    const doc = renderDoc(text, { file: rel, resolve: makeResolver(rel, { figures, noVideoLinks }) });
+    const doc = renderDoc(text, { file: rel, resolve });
     report.files[rel] = {
       inline: doc.spans.filter((s) => !s.display).length,
       display: doc.spans.filter((s) => s.display).length,
@@ -161,6 +169,36 @@ export function build({ pack, editorial, out, noVideoLinks = false, quiet = fals
   // Figures (unchanged)
   for (const f of figures) copyFileSync(join(pack, 'beginner/figures', f), join(out, 'figures', f));
 
+  // Past papers retyped with checked solutions: editorial/exams/<COHORT>_EXAM_<n>.md -> #past-<cohort>-<n>.
+  const exams = [];
+  const examDir = editorial && join(editorial, 'exams');
+  if (examDir && existsSync(examDir)) {
+    mkdirSync(join(out, 'exams'), { recursive: true });
+    const figDir = join(examDir, 'figures');
+    const examFigures = existsSync(figDir) ? readdirSync(figDir).filter((f) => f.endsWith('.svg')).sort() : [];
+    for (const f of examFigures) {
+      if (figures.includes(f)) throw new Error(`exam figure ${f} would overwrite a pack figure`);
+      copyFileSync(join(figDir, f), join(out, 'figures', f));
+    }
+    const known = new Set();
+    for (const [rel, obj] of queue) {
+      const m = rel.match(/^(chapters|exercises)\/(\d\d)\.json$/);
+      if (m) for (const s of obj.sections) known.add(`#${m[1] === 'chapters' ? 'ch' : 'ex'}${m[2]}/${s.id}`);
+    }
+    for (const f of readdirSync(examDir).sort()) {
+      const m = f.match(/^([A-Z0-9]+)_EXAM_(\d+)\.md$/);
+      if (!m) continue;
+      const rel = `editorial/exams/${f}`;
+      const doc = load(rel, { path: join(examDir, f), resolve: examResolver(rel, examFigures) });
+      for (const l of doc.links) if (l.kind === 'internal' && !known.has(l.to)) throw new Error(`${rel}: no section ${l.to}`);
+      const id = `${m[1].toLowerCase()}-${m[2]}`;
+      const title = doc.title.replace(/\s*\|\s*/, ' · ');
+      write(`exams/${id}.json`, { id, file: rel, ...strip(doc), title });
+      exams.push({ id, title, parts: doc.sections.filter((s) => s.title).map((s) => s.title) });
+    }
+    figures.push(...examFigures);
+  }
+
   // Study guide, formulas, signals, corrections, problems
   write('guide.json', strip(load('STUDY_GUIDE.md')));
 
@@ -232,7 +270,8 @@ export function build({ pack, editorial, out, noVideoLinks = false, quiet = fals
 
   // Manifest
   const outputs = {};
-  for (const d of ['', 'chapters', 'exercises', 'figures']) {
+  for (const d of ['', 'chapters', 'exercises', 'exams', 'figures']) {
+    if (!existsSync(join(out, d))) continue;
     for (const f of readdirSync(join(out, d))) {
       if (!f.includes('.')) continue;
       outputs[posix.join(d, f)] = sha(readFileSync(join(out, d, f)));
@@ -241,10 +280,10 @@ export function build({ pack, editorial, out, noVideoLinks = false, quiet = fals
   const cacheVersion = sha(JSON.stringify(outputs)).slice(0, 12);
   writeFileSync(join(out, 'manifest.json'), JSON.stringify({
     app: 'mk14', builtAt: new Date().toISOString(), cacheVersion, videoLinks: !noVideoLinks,
-    chapters, exercises, sources, figures, files: Object.keys(outputs).concat('manifest.json').sort(),
+    chapters, exercises, exams, sources, figures, files: Object.keys(outputs).concat('manifest.json').sort(),
   }));
 
-  log(`build: ${chapters.length} chapters, ${figures.length} figures, ${problems.length} problems, ${cards.length} formula cards, ${practiceCards.length} practice cards`);
+  log(`build: ${chapters.length} chapters, ${figures.length} figures, ${problems.length} problems, ${exams.length} past papers, ${cards.length} formula cards, ${practiceCards.length} practice cards`);
   log(`build: ${Object.values(report.files).reduce((a, f) => a + f.inline + f.display, 0)} math spans; ${report.fixes.length} pack fixes; ${report.lint.length} lint findings; ${report.links.filter((l) => l.kind === 'unlinked').length} links rendered as citations`);
   for (const l of report.lint) log(`  LINT ${l.file}:${l.line} ${l.msg}: ${l.text}`);
   return report;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { encryptBundle, encryptBundleMulti, decryptBundle, BadPassword, MIN_ITER } from '../js/crypto.js';
+import { encryptBundle, encryptBundleMulti, updateBundleMulti, decryptBundle, BadPassword, MIN_ITER } from '../js/crypto.js';
 
 const bundle = {
   app: 'mk14',
@@ -64,4 +64,14 @@ test('multi-user v2: each account decrypts with its own password and rejects oth
   for (const needle of ['alpha-pass-1', 'beta-pass-2', 'Consumers and demand']) {
     assert.ok(!s.includes(needle), `found "${needle}" in v2 envelope`);
   }
+});
+
+test('content update with one password keeps every account and uses a fresh iv', async () => {
+  const env = await encryptBundleMulti({ app: 'mk14', files: {} }, { thuydang: 'alpha-pass-1', khanhnguyen: 'beta-pass-2' });
+  await assert.rejects(updateBundleMulti(bundle, env, 'alpha-pass-1', 'khanhnguyen'), BadPassword);
+  const next = await updateBundleMulti(bundle, env, 'beta-pass-2', 'khanhnguyen');
+  assert.deepEqual(next.users, env.users);
+  assert.notEqual(next.iv, env.iv);
+  assert.deepEqual(await decryptBundle(next, 'alpha-pass-1', 'thuydang'), bundle);
+  assert.deepEqual(await decryptBundle(next, 'beta-pass-2', 'khanhnguyen'), bundle);
 });

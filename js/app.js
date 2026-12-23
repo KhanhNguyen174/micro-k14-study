@@ -54,6 +54,7 @@ function renderNav() {
     <div class="nav-group"><p class="nav-label">Ôn và luyện</p><ul>
       <li><a class="item plain" href="#labs" data-page="labs"><svg aria-hidden="true"><use href="#i-lab"/></svg><span>Lab tương tác</span></a></li>
       <li><a class="item plain" href="#practice" data-page="practice"><svg aria-hidden="true"><use href="#i-pencil"/></svg><span>Luyện bài</span></a></li>
+      ${M.exams?.length ? '<li><a class="item plain" href="#past" data-page="past"><svg aria-hidden="true"><use href="#i-book"/></svg><span>Đề thi cũ</span></a></li>' : ''}
       <li><a class="item plain" href="#formulas" data-page="formulas"><svg aria-hidden="true"><use href="#i-sigma"/></svg><span>Bảng công thức</span></a></li>
       <li><a class="item plain" href="#guide" data-page="guide"><svg aria-hidden="true"><use href="#i-book"/></svg><span>Ôn nhanh (Study guide)</span></a></li>
       <li><a class="item plain" href="#cards" data-page="cards"><svg aria-hidden="true"><use href="#i-check"/></svg><span>Thẻ ghi nhớ</span></a></li>
@@ -69,10 +70,10 @@ function renderNav() {
 }
 
 function updateNavCurrent() {
-  const page = current.page.startsWith('practice') || current.page === 'exam' ? 'practice' : current.page.startsWith('labs') ? 'labs' : current.page.replace(/^ex/, 'ch');
+  const page = current.page.startsWith('practice') || current.page === 'exam' ? 'practice' : current.page.startsWith('labs') ? 'labs' : current.page.startsWith('past') ? 'past' : current.page.replace(/^ex/, 'ch');
   nav.querySelectorAll('a.item').forEach((a) => (a.dataset.page === page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   nav.querySelectorAll('.sections').forEach((d) => (d.hidden = d.dataset.for !== page));
-  const tab = page.startsWith('ch') || ['guide', 'formulas', 'signals', 'corrections', 'home'].includes(page) ? 'read' : page;
+  const tab = page.startsWith('ch') || ['guide', 'formulas', 'signals', 'corrections', 'home'].includes(page) ? 'read' : page === 'past' ? 'practice' : page;
   document.querySelectorAll('.tabbar a').forEach((a) => (a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   const last = localStorage.getItem(`mk14.${profile()}.lastChapter`);
   if (last) document.querySelector('.tabbar [data-tab="read"]').href = `#${last}`;
@@ -130,6 +131,14 @@ async function render(page, target) {
     const n = Number(m[1]);
     current = { page, title: `Bài tập Chương ${n}`, plain: `Bài tập Chương ${n}` };
     main.innerHTML = docView(doc, { page, title: `Chương ${n} · bài tập của giảng viên`, lede: `Đề của giảng viên kèm lời giải từng bước (bản giải thích cho người mới). Tự làm trước rồi đối chiếu. Quay lại <a href="#ch${m[1]}">Chương ${n}</a>.` });
+    hydrate(main);
+  } else if (page === 'past') {
+    current = { page, title: 'Đề thi cũ', plain: 'Đề thi cũ' };
+    main.innerHTML = pastHtml();
+  } else if ((m = page.match(/^past-([a-z0-9]+-\d+)$/))) {
+    const doc = await getJSON(`exams/${m[1]}.json`);
+    current = { page, title: `<span lang="en">${esc(doc.title)}</span>`, plain: doc.title };
+    main.innerHTML = docView(doc, { page, title: esc(doc.title), lede: 'Tự làm bấm giờ trước, rồi mới mở lời giải từng ý. Chỗ đáp án gốc sai hoặc thiếu được ghi là <strong>Key check</strong>. <a href="#past">Các đề khác</a>.' });
     hydrate(main);
   } else if (['guide', 'formulas', 'signals', 'corrections'].includes(page)) {
     const file = { guide: 'guide.json', formulas: 'formulas.json', signals: 'exam-signals.json', corrections: 'corrections.json' }[page];
@@ -189,6 +198,7 @@ async function render(page, target) {
   } else if (page === 'notes') {
     const titles = Object.fromEntries(M.chapters.map((c) => [`ch${c.num}`, `Chương ${Number(c.num)} · ${c.shortTitle}`]));
     for (const e of M.exercises || []) titles[`ex${e.num}`] = `Bài tập Chương ${Number(e.num)}`;
+    for (const e of M.exams || []) titles[`past-${e.id}`] = e.title;
     Object.assign(titles, { guide: 'Ôn nhanh', formulas: 'Bảng công thức', signals: 'Website và video', corrections: 'Đính chính' });
     current = { page, title: 'Ghi chú', plain: 'Ghi chú' };
     main.innerHTML = notesPageHtml(titles);
@@ -245,6 +255,7 @@ function homeHtml() {
     <ol class="rows cols-2">${M.chapters.map((c) => `<li><a href="#ch${c.num}"><span class="num">${c.num}</span><span class="t" lang="en">${esc(c.shortTitle)}</span>${read[`ch${c.num}`] ? '<span class="tag ok">đã đọc</span>' : `<span class="tag">${c.sections.filter((s) => s.title).length} mục</span>`}</a></li>`).join('')}</ol>
     <h2 class="section-title">Tài liệu khác trong pack</h2>
     <ul class="rows cols-2">
+      ${M.exams?.length ? `<li><a href="#past"><span class="num"><svg><use href="#i-pencil"/></svg></span><span class="t">Đề thi cũ kèm lời giải</span><span class="tag">${M.exams.length} đề</span></a></li>` : ''}
       <li><a href="#guide"><span class="num"><svg><use href="#i-book"/></svg></span><span class="t">Ôn nhanh</span><span class="tag" lang="en">STUDY_GUIDE</span></a></li>
       <li><a href="#formulas"><span class="num"><svg><use href="#i-sigma"/></svg></span><span class="t">Bảng công thức</span><span class="tag" lang="en">FORMULA_SHEET</span></a></li>
       <li><a href="#signals"><span class="num"><svg><use href="#i-voice"/></svg></span><span class="t">Website và video</span><span class="tag" lang="en">WEB_VIDEO_MAPPING</span></a></li>
@@ -253,6 +264,13 @@ function homeHtml() {
       <li><a href="#progress"><span class="num"><svg><use href="#i-sigma"/></svg></span><span class="t">Tiến độ và dữ liệu</span><span class="tag">xuất / nhập</span></a></li>
     </ul>
     <p class="notes-empty">Bản build ${esc(M.builtAt.slice(0, 10))} · nội dung ${source === 'enc' ? 'đã giải mã trong bộ nhớ' : 'đọc trực tiếp (chế độ phát triển)'}.</p>
+  </article>`;
+}
+
+function pastHtml() {
+  return `<article class="page wide" data-page="past">
+    <header class="ch-head prose"><h1>Đề thi cũ</h1><p class="lede">Đề chính thức gõ lại, lời giải gập theo từng ý và đã kiểm lại phép tính. Mỗi đề 20 điểm, 120 phút.</p></header>
+    <ol class="rows cols-2">${(M.exams || []).map((e, i) => `<li><a href="#past-${e.id}"><span class="num">${i + 1}</span><span class="t" lang="en">${esc(e.title)}</span><span></span><span class="d" lang="en">${e.parts.map((p) => esc(p.replace(/^Exercise \d+\.\s*/, ''))).join(' · ')}</span></a></li>`).join('')}</ol>
   </article>`;
 }
 

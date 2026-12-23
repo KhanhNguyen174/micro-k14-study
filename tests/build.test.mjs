@@ -155,6 +155,26 @@ test('exercise pages exist for chapters 1-7 and every cross-link lands on a real
   }
 });
 
+test('past papers: every part has one folded solution, figures and lesson links resolve', { skip }, () => {
+  const r = run();
+  const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'));
+  assert.ok(manifest.exams.length >= 2);
+  for (const e of manifest.exams) {
+    assert.ok(manifest.files.includes(`exams/${e.id}.json`), `${e.id} missing from the manifest`);
+    const raw = readFileSync(join(out, `exams/${e.id}.json`), 'utf8');
+    const blocks = JSON.parse(raw).sections.flatMap((s) => s.blocks);
+    const parts = blocks.filter((b) => b.type === 'heading');
+    assert.ok(parts.length > 0);
+    assert.equal(blocks.filter((b) => b.type === 'details').length, parts.length, `${e.id}: one solution per part`);
+    let points = 0;
+    for (const p of parts) points += Number(p.text.match(/\[([\d.]+) pts?\]/)[1]);
+    assert.equal(points, 20, `${e.id}: parts add up to 20 points`);
+    for (const m of raw.matchAll(/data-figure=\\"([^"\\]+)/g)) assert.ok(existsSync(join(out, 'figures', m[1])), m[1]);
+    assert.ok(!/&lt;(details|summary)/.test(raw));
+  }
+  assert.ok(r.links.some((l) => l.from.startsWith('editorial/exams/') && l.kind === 'internal'));
+});
+
 test('encrypted bundle of the real content round-trips and hides every chapter title', { skip }, async () => {
   run();
   const { collect } = await import('../tools/encrypt.mjs');

@@ -60,6 +60,27 @@ export async function encryptBundleMulti(obj, accounts, iter = MIN_ITER) {
   return { v: 2, kdf: 'PBKDF2-SHA256', iter, iv: toB64(iv), ct: toB64(ct), users };
 }
 
+async function unwrapDek(env, pass, username) {
+  const entry = env.users?.[String(username || '').trim().toLowerCase()];
+  if (!entry) throw new BadPassword();
+  const kek = await deriveKey(pass, fromB64(entry.salt), env.iter);
+  try {
+    return await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(entry.iv) }, kek, fromB64(entry.wk));
+  } catch {
+    throw new BadPassword();
+  }
+}
+
+/** New content under the same data key: every account keeps its password, only one is needed here. */
+export async function updateBundleMulti(obj, env, pass, username) {
+  if (env?.v !== 2 || !(env.iter >= MIN_ITER)) throw new Error('UNSUPPORTED_FORMAT');
+  const dek = await crypto.subtle.importKey('raw', await unwrapDek(env, pass, username), { name: 'AES-GCM' }, false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12)); // must be fresh: the key is reused
+  const plain = await through(te.encode(JSON.stringify(obj)), new CompressionStream('gzip'));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, dek, plain));
+  return { v: 2, kdf: env.kdf, iter: env.iter, iv: toB64(iv), ct: toB64(ct), users: env.users };
+}
+
 export class BadPassword extends Error {
   constructor() { super('BAD_PASSWORD'); this.name = 'BadPassword'; }
 }
@@ -72,17 +93,7 @@ export async function decryptBundle(env, pass, username = '') {
   if (env.v === 1) {
     key = await deriveKey(pass, fromB64(env.salt), env.iter);
   } else {
-    const name = String(username || '').trim().toLowerCase();
-    const entry = env.users?.[name];
-    if (!entry) throw new BadPassword();
-    const kek = await deriveKey(pass, fromB64(entry.salt), env.iter);
-    let dekRaw;
-    try {
-      dekRaw = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(entry.iv) }, kek, fromB64(entry.wk));
-    } catch {
-      throw new BadPassword();
-    }
-    key = await crypto.subtle.importKey('raw', dekRaw, { name: 'AES-GCM' }, false, ['decrypt']);
+    key = await crypto.subtle.importKey('raw', await unwrapDek(env, pass, username), { name: 'AES-GCM' }, false, ['decrypt']);
   }
   let plain;
   try {
