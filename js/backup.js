@@ -1,7 +1,7 @@
-// Export / import of personal data (notes, progress, attempts, log, cards, settings).
+// Export / import of personal data (notes, progress, attempts, log, cards, settings, highlights).
 // Pure functions. Envelope: { app:'mk14', version:1, profile, exportedAt, data }.
 export const VERSION = 1;
-export const KINDS = ['notes', 'progress', 'attempts', 'log', 'cards', 'settings'];
+export const KINDS = ['notes', 'progress', 'attempts', 'log', 'cards', 'settings', 'highlights'];
 
 export function makeExport(data, profile, now = new Date()) {
   return { app: 'mk14', version: VERSION, profile, exportedAt: now.toISOString(), data };
@@ -52,6 +52,7 @@ export function mergeData(cur, inc) {
       (mine, x) => ({ ...x, opened: { ...mine.opened, ...x.opened } })));
   }
   if (inc.cards) ({ value: data.cards, stats: stats.cards } = mergeMap(cur.cards, inc.cards, (c) => c.reviewedAt || ''));
+  if (inc.highlights) ({ value: data.highlights, stats: stats.highlights } = mergeMap(cur.highlights, inc.highlights, (h) => h.updatedAt || ''));
   if (inc.progress) {
     // Marking a chapter read is additive; the later date wins. (Un-reading does not travel.)
     const r = mergeMap(cur.progress?.read, inc.progress.read, (d) => d || '', (a, b) => b);

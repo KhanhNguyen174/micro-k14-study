@@ -90,6 +90,13 @@ export const cards = {
   set(id, state) { const all = cards.all(); all[id] = state; const ok = write('cards', all); emit('cards'); return ok; },
 };
 
+// ---- highlighter: {"page|blockId": {ranges: [{s, e, c}], sig, updatedAt}}; empty ranges = erased
+export const highlights = {
+  all: () => read('highlights', {}),
+  get: (key) => highlights.all()[key],
+  set(key, rec) { const all = highlights.all(); all[key] = rec; const ok = write('highlights', all); emit('highlights'); return ok; },
+};
+
 // ---- settings: {examDate: 'YYYY-MM-DD', updatedAt}
 export const settings = {
   get: () => read('settings', {}),
@@ -97,7 +104,7 @@ export const settings = {
 };
 
 // ---- backup: every personal kind of the current profile, and its replacement
-const BACKUP_KINDS = ['notes', 'progress', 'attempts', 'log', 'cards', 'settings'];
+const BACKUP_KINDS = ['notes', 'progress', 'attempts', 'log', 'cards', 'settings', 'highlights'];
 export const snapshot = () => Object.fromEntries(BACKUP_KINDS.map((k) => [k, read(k, undefined)]).filter(([, v]) => v !== undefined));
 export function restore(data) {
   let ok = true;

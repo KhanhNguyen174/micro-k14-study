@@ -3,6 +3,7 @@ import { needsUnlock, getJSON, source } from './loader.js';
 import { showUnlock } from './unlock.js';
 import { renderMath } from './math.js';
 import { notes, progress, onChange, examState, profile } from './store.js';
+import { initMarker, paintPage } from './marker.js';
 import { chapterView, docView, hydrate, markNotes, esc, BANNER } from './views/read.js';
 import { drawerHtml, notesPageHtml, quoteOf } from './views/notes.js';
 import { renderPracticeList, renderProblem, renderExam, stopTimers } from './views/practice.js';
@@ -101,6 +102,7 @@ async function route() {
       </div></div>`;
     current = { page, title: 'Không tìm thấy' };
   }
+  paintPage(main);
   $('#crumb').innerHTML = current.title;
   document.title = `${current.plain || 'Micro K14'} · Ôn tập`;
   updateNavCurrent();
@@ -368,6 +370,7 @@ function setTheme(t, persist = false) {
 function bindShell() {
   setTheme(document.documentElement.dataset.theme);
   window.addEventListener('hashchange', route);
+  initMarker({ main, prefKey: 'mk14', toast });
   $('#theme-toggle').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark', true));
   $('#drawer-toggle').addEventListener('click', () => (!drawer.hidden && drawerMode === 'notes' ? closeDrawer() : openDrawer()));
   $('#ask-toggle').addEventListener('click', () => {

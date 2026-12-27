@@ -20,3 +20,15 @@ test('offline worker caches only the encrypted content bundle and the app shell'
     assert.ok(existsSync(target), `missing SHELL entry: ${rel}`);
   }
 });
+
+test('every script and stylesheet of the app is in the offline shell', async () => {
+  const { readdir } = await import('node:fs/promises');
+  const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  const walk = async (dir) => (await readdir(new URL(`../${dir}/`, import.meta.url), { withFileTypes: true }))
+    .flatMap((e) => (e.isDirectory() ? [walk(`${dir}/${e.name}`)] : [`${dir}/${e.name}`]));
+  const flat = async (dir) => (await Promise.all(await walk(dir))).flat(Infinity);
+  for (const f of [...await flat('js'), ...await flat('css')]) {
+    if (!/\.(js|css)$/.test(f)) continue;
+    assert.ok(sw.includes(`'./${f}'`), `sw.js SHELL is missing ./${f}`);
+  }
+});

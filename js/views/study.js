@@ -206,7 +206,7 @@ export function renderProgress(main, { manifest, cards, problems, titles, toast 
       const { data, stats } = mergeData(snapshot(), env.data);
       const line = (k, t) => (stats[k] ? `${t}: +${stats[k].added} mới, ${stats[k].updated} cập nhật, ${stats[k].kept} giữ bản hiện tại` : null);
       const msg = [`Nhập từ hồ sơ "${env.profile}" (xuất ${String(env.exportedAt).slice(0, 10)}) vào hồ sơ "${profile()}":`,
-        line('notes', 'Ghi chú'), line('attempts', 'Bài làm'), line('log', 'Nhật ký chấm'), line('cards', 'Thẻ'), line('progress', 'Chương đã đọc'), line('settings', 'Cài đặt'),
+        line('notes', 'Ghi chú'), line('attempts', 'Bài làm'), line('log', 'Nhật ký chấm'), line('cards', 'Thẻ'), line('progress', 'Chương đã đọc'), line('settings', 'Cài đặt'), line('highlights', 'Đoạn tô màu'),
         '', 'Gộp vào dữ liệu hiện tại?'].filter((x) => x !== null).join('\n');
       if (!confirm(msg)) return toast('Đã huỷ, không thay đổi gì.');
       if (!restore(data)) return toast('Không ghi hết được: bộ nhớ trình duyệt đầy hoặc bị chặn.');

@@ -1,9 +1,9 @@
 // Offline shell for the published, encrypted site. Learning content is cached only
 // as content.enc; decrypted content remains in memory in the page.
-const CACHE = 'mk14-shell-v5';
+const CACHE = 'mk14-shell-v6';
 const SHELL = [
   './', './index.html', './content.enc',
-  './css/tokens.css', './css/base.css', './css/components.css', './css/print.css',
+  './css/tokens.css', './css/base.css', './css/components.css', './css/marker.css', './css/print.css',
   './fonts/fonts.css',
   './fonts/inter-latin-ext-wght-normal.woff2', './fonts/inter-latin-wght-normal.woff2',
   './fonts/inter-vietnamese-wght-normal.woff2',
@@ -22,7 +22,7 @@ const SHELL = [
   './vendor/katex/fonts/KaTeX_Size1-Regular.woff2', './vendor/katex/fonts/KaTeX_Size2-Regular.woff2',
   './vendor/katex/fonts/KaTeX_Size3-Regular.woff2', './vendor/katex/fonts/KaTeX_Size4-Regular.woff2',
   './vendor/katex/fonts/KaTeX_Typewriter-Regular.woff2',
-  './js/app.js', './js/ask.js', './js/backup.js', './js/crypto.js', './js/loader.js', './js/math.js',
+  './js/app.js', './js/ask.js', './js/backup.js', './js/crypto.js', './js/loader.js', './js/marker.js', './js/math.js',
   './js/numparse.js', './js/slots.js', './js/srs.js', './js/store.js', './js/unlock.js',
   './js/views/notes.js', './js/views/practice.js', './js/views/read.js', './js/views/study.js',
   './js/solvers/firms.js', './js/solvers/index.js', './js/solvers/markets.js', './js/solvers/others.js', './js/solvers/ump.js', './js/solvers/util.js',
