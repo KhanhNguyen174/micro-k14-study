@@ -1,5 +1,7 @@
 # Micro K14 study site
 
+This is the website I built to study Advanced Microeconomics, taught by Dr. My Dam (Université Paris-Saclay) in the CASED K14 program.
+
 Static study site for an Advanced Microeconomics revision pack: chapters with KaTeX math,
 interactive labs, practice problems with a hint ladder, and personal notes kept in the browser.
 
